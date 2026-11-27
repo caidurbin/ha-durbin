@@ -1,0 +1,28 @@
+[project]
+name = "ha-durbin"
+version = "0.0.0"
+description = "Development tooling for the Durbin Custom Tools integration"
+requires-python = ">=3.14.2"
+dependencies = []
+
+[dependency-groups]
+# pytest-homeassistant-custom-component pins one Home Assistant release, which
+# sets the HA API the tests run against. Raise hacs.json's minimum with it.
+dev = [
+    "pytest-homeassistant-custom-component==0.13.375",
+    "ruff==0.17.6",
+]
+
+[tool.uv]
+package = false
+
+[tool.pytest.ini_options]
+asyncio_mode = "auto"
+pythonpath = ["."]
+testpaths = ["tests"]
+
+[tool.ruff]
+target-version = "py314"
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "I", "UP", "B", "ASYNC", "SIM"]

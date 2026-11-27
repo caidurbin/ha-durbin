@@ -1,0 +1,13 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "Durbin Custom Tools",
+        "description": "Add Durbin Custom Tools to Home Assistant."
+      }
+    },
+    "abort": {
+      "single_instance_allowed": "Durbin Custom Tools is already set up."
+    }
+  }
+}

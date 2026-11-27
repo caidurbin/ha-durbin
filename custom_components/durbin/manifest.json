@@ -1,0 +1,13 @@
+{
+  "domain": "durbin",
+  "name": "Durbin Custom Tools",
+  "codeowners": ["@caidurbin"],
+  "config_flow": true,
+  "dependencies": [],
+  "documentation": "https://github.com/caidurbin/ha-durbin",
+  "integration_type": "service",
+  "iot_class": "calculated",
+  "requirements": [],
+  "single_config_entry": true,
+  "version": "0.1.0"
+}

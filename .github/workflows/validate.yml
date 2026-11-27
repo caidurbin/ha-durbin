@@ -1,0 +1,46 @@
+name: Validate
+
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+  schedule:
+    # Daily, to catch changes on Home Assistant's side between pull requests.
+    - cron: "17 6 * * *"
+
+permissions:
+  contents: read
+
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: hassfest
+        uses: home-assistant/actions/hassfest@86d4564712fa02543c808e3a693dd04f9d3f8361 # master @ 2026-05-31
+
+      # The Marketplace validator reads the repository over public endpoints,
+      # so it can only pass once the repository is public.
+      - name: Check repository visibility
+        id: visibility
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+        # On its own line so that a failed call fails the step, rather than
+        # leaving the output empty and skipping the validator unnoticed.
+        run: |
+          private="$(gh api "repos/$REPO" --jq .private)"
+          echo "private=$private" >> "$GITHUB_OUTPUT"
+
+      - name: Marketplace validation
+        if: steps.visibility.outputs.private == 'false'
+        uses: hacs/action@1ebf01c408f29afcb6406bd431bc98fd8cbb15aa # main @ 2026-05-31
+        with:
+          category: integration
+          # Issues are turned off for this repository, and the integration has
+          # no brand images yet.
+          ignore: issues brands
