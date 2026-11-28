@@ -9,5 +9,111 @@
     "abort": {
       "single_instance_allowed": "Durbin Custom Tools is already set up."
     }
+  },
+  "entity": {
+    "sensor": {
+      "music_shortcuts": {
+        "name": "Music shortcuts"
+      }
+    }
+  },
+  "exceptions": {
+    "not_loaded": {
+      "message": "Durbin Custom Tools is not set up, or not loaded."
+    },
+    "shortcut_exists": {
+      "message": "A music shortcut for {media_id} already exists."
+    },
+    "shortcut_not_found": {
+      "message": "There is no music shortcut for {media_id}."
+    },
+    "too_many_shortcuts": {
+      "message": "There can be at most {max} music shortcuts."
+    },
+    "art_download_failed": {
+      "message": "Could not download the art from {url}: {reason}."
+    }
+  },
+  "services": {
+    "add_music_shortcut": {
+      "name": "Add music shortcut",
+      "description": "Adds a tile to the music shortcuts.",
+      "fields": {
+        "media_id": {
+          "name": "Media ID",
+          "description": "The media ID a tile plays, such as provider://playlist/example"
+        },
+        "name": {
+          "name": "Name",
+          "description": "The name the tile shows when it has no art, and in its tooltip."
+        },
+        "subtitle": {
+          "name": "Subtitle",
+          "description": "Shown after the name in the tooltip, such as the artist or curator."
+        },
+        "shuffle": {
+          "name": "Shuffle",
+          "description": "Whether the tile asks for the media to be played shuffled."
+        },
+        "art_url": {
+          "name": "Art URL",
+          "description": "An https URL of a square JPEG, PNG or WebP image, up to 5 MB. It is downloaded once and served by the integration."
+        },
+        "position": {
+          "name": "Position",
+          "description": "Where the tile goes, counted from 0. Left out, or past the end, it goes at the end."
+        }
+      }
+    },
+    "update_music_shortcut": {
+      "name": "Update music shortcut",
+      "description": "Changes a tile's name, subtitle, shuffle setting or art. Fields left out keep their value.",
+      "fields": {
+        "media_id": {
+          "name": "Media ID",
+          "description": "The media ID a tile plays, such as provider://playlist/example"
+        },
+        "name": {
+          "name": "Name",
+          "description": "The name the tile shows when it has no art, and in its tooltip."
+        },
+        "subtitle": {
+          "name": "Subtitle",
+          "description": "Shown after the name in the tooltip, such as the artist or curator."
+        },
+        "shuffle": {
+          "name": "Shuffle",
+          "description": "Whether the tile asks for the media to be played shuffled."
+        },
+        "art_url": {
+          "name": "Art URL",
+          "description": "An https URL of a square JPEG, PNG or WebP image, up to 5 MB. It is downloaded once and served by the integration."
+        }
+      }
+    },
+    "remove_music_shortcut": {
+      "name": "Remove music shortcut",
+      "description": "Removes a tile, and its art unless another tile uses it.",
+      "fields": {
+        "media_id": {
+          "name": "Media ID",
+          "description": "The media ID a tile plays, such as provider://playlist/example"
+        }
+      }
+    },
+    "move_music_shortcut": {
+      "name": "Move music shortcut",
+      "description": "Moves a tile to another position.",
+      "fields": {
+        "media_id": {
+          "name": "Media ID",
+          "description": "The media ID a tile plays, such as provider://playlist/example"
+        },
+        "position": {
+          "name": "Position",
+          "description": "Where the tile goes, counted from 0. Past the end means at the end."
+        }
+      }
+    }
   }
 }

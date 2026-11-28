@@ -4,6 +4,9 @@ CLAUDE.local.md
 # Worktrees that agent harnesses make inside the clone
 .claude/worktrees/
 
+# The card preview page (dev/preview_cards.py)
+preview.html
+
 # Python
 __pycache__/
 *.py[cod]

@@ -12,7 +12,39 @@ Requires Home Assistant 2026.10 or later. Report problems in this repository's i
 
 ## Tools
 
-None yet.
+### Music shortcuts
+
+An ordered list of albums and playlists, drawn on dashboards as a grid of square tiles. A tap plays one.
+
+The list lives in the integration, so every dashboard that shows it stays in step. Change it with these actions (admins only):
+
+| Action | What it does |
+|---|---|
+| `durbin.add_music_shortcut` | Adds a tile: `media_id`, `name`, and optionally `subtitle`, `shuffle`, `art_url` and `position` |
+| `durbin.update_music_shortcut` | Changes a tile's `name`, `subtitle`, `shuffle` or `art_url` |
+| `durbin.remove_music_shortcut` | Removes a tile |
+| `durbin.move_music_shortcut` | Moves a tile to `position`, counted from 0 |
+
+`art_url` is an https URL of a square JPEG, PNG or WebP image, up to 5 MB, on a public host; redirects are followed only to https on public hosts. The integration downloads it once and serves it, so a tile's art keeps working if the source moves. Like files under `/local/`, the art is served without signing in. The list holds at most 100 tiles.
+
+The sensor `sensor.durbin_custom_tools_music_shortcuts` holds the list: its state is the number of tiles, and its `shortcuts` attribute the tiles in order.
+
+#### The card
+
+The integration loads the card on every dashboard; there is no resource to add.
+
+```yaml
+type: custom:durbin-music-shortcuts-card
+entity: sensor.durbin_custom_tools_music_shortcuts
+play_action: script.play_music   # the action a tap runs
+columns: 4                       # optional, default 4
+shuffle_field: shuffle           # optional: the field that carries the tile's shuffle setting
+play_data:                       # optional: more fields to send with every tap
+  target_player: media_player.living_room
+loading_entity: input_text.loading_media_id   # optional, see below
+```
+
+A tap runs `play_action` with `media_id`, the shuffle setting under `shuffle_field`, and anything in `play_data`. The tile shows a spinner until the action returns. With `loading_entity`, it also shows one on every dashboard while that entity's state equals the tile's media ID, which a script can set while it starts playback.
 
 ## License
 

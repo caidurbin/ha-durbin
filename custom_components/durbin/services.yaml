@@ -1,0 +1,72 @@
+add_music_shortcut:
+  fields:
+    media_id:
+      required: true
+      example: "provider://playlist/example"
+      selector:
+        text:
+    name:
+      required: true
+      example: "Morning Coffee"
+      selector:
+        text:
+    subtitle:
+      example: "Example Curator"
+      selector:
+        text:
+    shuffle:
+      default: false
+      selector:
+        boolean:
+    art_url:
+      example: "https://example.com/cover.jpg"
+      selector:
+        text:
+          type: url
+    position:
+      selector:
+        number:
+          min: 0
+          max: 1000
+          mode: box
+
+update_music_shortcut:
+  fields:
+    media_id:
+      required: true
+      selector:
+        text:
+    name:
+      selector:
+        text:
+    subtitle:
+      selector:
+        text:
+    shuffle:
+      selector:
+        boolean:
+    art_url:
+      selector:
+        text:
+          type: url
+
+remove_music_shortcut:
+  fields:
+    media_id:
+      required: true
+      selector:
+        text:
+
+move_music_shortcut:
+  fields:
+    media_id:
+      required: true
+      selector:
+        text:
+    position:
+      required: true
+      selector:
+        number:
+          min: 0
+          max: 1000
+          mode: box

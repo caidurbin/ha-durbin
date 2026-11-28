@@ -1,14 +1,15 @@
 {
   "domain": "durbin",
   "name": "Durbin Custom Tools",
+  "after_dependencies": ["frontend"],
   "codeowners": ["@caidurbin"],
   "config_flow": true,
-  "dependencies": [],
+  "dependencies": ["http"],
   "documentation": "https://github.com/caidurbin/ha-durbin",
   "integration_type": "service",
   "iot_class": "calculated",
   "issue_tracker": "https://github.com/caidurbin/ha-durbin/issues",
   "requirements": [],
   "single_config_entry": true,
-  "version": "0.1.2"
+  "version": "0.2.0"
 }
