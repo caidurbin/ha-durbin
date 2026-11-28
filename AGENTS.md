@@ -10,6 +10,7 @@ Durbin Custom Tools is a Home Assistant custom integration (domain `durbin`) tha
 | `custom_components/durbin/<feature>/` | One package per feature, such as `music_shortcuts/` |
 | `custom_components/durbin/frontend/` | The dashboard cards, plain JavaScript with no build step, loaded on every dashboard |
 | `tests/` | Tests, run with `pytest-homeassistant-custom-component` |
+| `dev/preview_cards.py` | Writes a page that renders every card with made-up data, in a dark and a light theme |
 | `hacs.json` | What the Marketplace reads: the name and the minimum Home Assistant version |
 
 ## Commands
@@ -19,6 +20,7 @@ uv sync                      # build .venv from uv.lock
 uv run pytest                # tests
 uv run ruff check .          # lint
 uv run ruff format --check . # formatting
+uv run python dev/preview_cards.py preview.html  # a page that renders the cards
 ```
 
 CI runs these, plus `hassfest` and the Marketplace's validator.
@@ -31,6 +33,7 @@ CI runs these, plus `hassfest` and the Marketplace's validator.
 - **One integration, many features.** A feature that grows large enough to stand alone moves to its own repository.
 - **Actions that change data are admin-only** (`async_register_admin_service`), and are registered in `async_setup`, so they exist and explain themselves while no entry is loaded.
 - **Cards render untrusted text with `textContent`**, never as HTML: names can come from outside sources.
+- **A change to what a card shows gets a look before review.** Render the preview page, check it, and attach a screenshot of it to the pull request (`gh pr create` or `gh pr edit` with `--attach`). Add a case to the page when the change adds a state the page doesn't show yet.
 
 ## Releasing
 
