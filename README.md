@@ -42,9 +42,10 @@ shuffle_field: shuffle           # optional: the field that carries the tile's s
 play_data:                       # optional: more fields to send with every tap
   target_player: media_player.living_room
 loading_entity: input_text.loading_media_id   # optional, see below
+busy_entity: script.play_music                # optional, see below
 ```
 
-A tap runs `play_action` with `media_id`, the shuffle setting under `shuffle_field`, and anything in `play_data`. The tile shows a spinner until the action returns. With `loading_entity`, it also shows one on every dashboard while that entity's state equals the tile's media ID, which a script can set while it starts playback.
+A tap runs `play_action` with `media_id`, the shuffle setting under `shuffle_field`, and anything in `play_data`. The tile shows a spinner until the action returns. With `loading_entity`, it also shows one on every dashboard while that entity's state equals the tile's media ID, which a script can set while it starts playback. With `busy_entity` as well, that spinner shows only while `busy_entity` is on, typically the script that sets `loading_entity`: if the script stops before clearing it, the spinner still goes. If `busy_entity` doesn't exist, that spinner never shows.
 
 ## License
 
