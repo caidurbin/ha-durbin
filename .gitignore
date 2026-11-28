@@ -1,6 +1,8 @@
 # Local agent instructions and settings
 CLAUDE.local.md
 .claude/settings.local.json
+# Worktrees that agent harnesses make inside the clone
+.claude/worktrees/
 
 # Python
 __pycache__/
