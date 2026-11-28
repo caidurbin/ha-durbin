@@ -192,9 +192,13 @@ class DurbinMusicShortcutsCard extends HTMLElement {
   }
 
   _updateBusy() {
-    const entityId = this._config.loading_entity;
-    const loading = entityId && this._hass ? this._hass.states[entityId] : undefined;
-    const loadingId = loading ? loading.state : undefined;
+    const states = this._hass ? this._hass.states : {};
+    const loading = this._config.loading_entity ? states[this._config.loading_entity] : undefined;
+    // With busy_entity, the loading entity counts only while that is on, so a
+    // script that stops before clearing it doesn't leave a spinner behind.
+    const busyEntity = this._config.busy_entity ? states[this._config.busy_entity] : undefined;
+    const running = !this._config.busy_entity || (busyEntity && busyEntity.state === "on");
+    const loadingId = loading && running ? loading.state : undefined;
     for (const [mediaId, tile] of this._tiles) {
       const busy = this._pending.has(mediaId) || loadingId === mediaId;
       const overlay = tile.querySelector(".busy");

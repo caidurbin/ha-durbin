@@ -137,6 +137,12 @@ for (const theme of document.querySelectorAll(".theme")) {
       play_data: { zones: ["media_player.zone_a"] } },
     { [SENSOR]: { state: "4", attributes: { shortcuts: ALL.slice(0, 4) } } });
   narrow.shadowRoot.querySelector(".tile").click();
+  mount(slot("stale"),
+    { entity: SENSOR, play_action: "script.play_music", columns: 4,
+      loading_entity: "input_text.loading", busy_entity: "script.play_music" },
+    { [SENSOR]: { state: "4", attributes: { shortcuts: ALL.slice(0, 4) } },
+      "input_text.loading": { state: ALL[1].media_id },
+      "script.play_music": { state: "off" } });
   mount(slot("empty"), { entity: SENSOR, play_action: "script.play_music" },
     { [SENSOR]: { state: "0", attributes: { shortcuts: [] } } });
   mount(slot("missing"),
@@ -153,6 +159,9 @@ def theme_block(name: str, values: dict[str, str]) -> str:
   <h2>{name}</h2>
   <h3>4 columns, 8 tiles. The second is loading on another dashboard.</h3>
   <div data-slot="grid"></div>
+  <h3 style="margin-top: 16px">busy_entity is off, so the loading entity left
+    set by a failed script shows no spinner.</h3>
+  <div data-slot="stale"></div>
   <div class="row">
     <div><h3>2 columns. The first tile was just tapped.</h3>
       <div data-slot="narrow"></div></div>
