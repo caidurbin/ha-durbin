@@ -1,0 +1,259 @@
+// Dashboard cards for Durbin Custom Tools. The integration loads this module
+// on every dashboard. Plain JavaScript, with no build step.
+
+const MUSIC_CARD = "durbin-music-shortcuts-card";
+const SERVICE = /^[a-z0-9_]+\.[a-z0-9_]+$/;
+// Art URLs come from the integration, but they are checked before going into
+// CSS, so a bad value can't break out of url("...").
+const ART_URL = /^\/[A-Za-z0-9_./-]+$/;
+
+const STYLE = `
+  :host { display: block; }
+  .grid {
+    display: grid;
+    grid-template-columns: repeat(var(--durbin-columns, 4), minmax(0, 1fr));
+    gap: var(--durbin-gap, 8px);
+  }
+  .tile {
+    position: relative;
+    aspect-ratio: 1 / 1;
+    padding: 0;
+    overflow: hidden;
+    cursor: pointer;
+    container-type: inline-size;
+    border-radius: var(--ha-card-border-radius, 12px);
+    border: var(--ha-card-border-width, 1px) solid var(--ha-card-border-color, var(--divider-color, #e0e0e0));
+    background: var(--ha-card-background, var(--card-background-color, #fff));
+    box-shadow: var(--ha-card-box-shadow, none);
+    color: var(--primary-text-color);
+    font: inherit;
+  }
+  .tile:focus-visible { outline: 2px solid var(--primary-color); outline-offset: 2px; }
+  .label {
+    position: absolute;
+    inset: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 8px;
+    box-sizing: border-box;
+    text-align: center;
+    overflow-wrap: anywhere;
+    line-height: 1.15;
+    font-weight: 600;
+    font-size: clamp(9px, 12cqw, 14px);
+  }
+  .art {
+    position: absolute;
+    inset: 0;
+    background-size: cover;
+    background-position: center;
+    pointer-events: none;
+  }
+  .busy {
+    position: absolute;
+    inset: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background: rgba(0, 0, 0, 0.45);
+    pointer-events: none;
+  }
+  .message { padding: 16px; color: var(--secondary-text-color); }
+`;
+
+class DurbinMusicShortcutsCard extends HTMLElement {
+  constructor() {
+    super();
+    this.attachShadow({ mode: "open" });
+    this._pending = new Set();
+    this._tiles = new Map();
+  }
+
+  static getStubConfig(hass) {
+    const entity = Object.keys(hass.states).find(
+      (id) => id.startsWith("sensor.") && Array.isArray(hass.states[id].attributes.shortcuts),
+    );
+    return { entity: entity || "sensor.music_shortcuts", play_action: "script.play_music" };
+  }
+
+  setConfig(config) {
+    if (!config || typeof config.entity !== "string" || !config.entity) {
+      throw new Error("Set entity to the music shortcuts sensor.");
+    }
+    if (typeof config.play_action !== "string" || !SERVICE.test(config.play_action)) {
+      throw new Error("Set play_action to the action a tile runs, such as script.play_music.");
+    }
+    const playData = config.play_data === undefined ? {} : config.play_data;
+    if (playData === null || typeof playData !== "object" || Array.isArray(playData)) {
+      throw new Error("play_data must be a mapping of field names to values.");
+    }
+    const shuffleField = config.shuffle_field === undefined ? "shuffle" : config.shuffle_field;
+    if (typeof shuffleField !== "string" || !shuffleField) {
+      throw new Error("shuffle_field must be a field name.");
+    }
+    this._config = { columns: 4, ...config, play_data: playData, shuffle_field: shuffleField };
+    // null, not undefined, so a missing entity still counts as a change and
+    // the card says so.
+    this._stateObj = null;
+    this._render();
+  }
+
+  set hass(hass) {
+    this._hass = hass;
+    // A wrapper card can hand over hass before the config.
+    if (!this._config) return;
+    const stateObj = hass.states[this._config.entity];
+    if (stateObj !== this._stateObj || !this.shadowRoot.childElementCount) {
+      this._render();
+    } else {
+      this._updateBusy();
+    }
+  }
+
+  getCardSize() {
+    const count = this._shortcuts().length;
+    return Math.max(1, Math.ceil(count / this._columns())) * 2;
+  }
+
+  getGridOptions() {
+    return { columns: "full", rows: "auto" };
+  }
+
+  _columns() {
+    return Math.max(1, Math.round(Number(this._config.columns)) || 4);
+  }
+
+  _shortcuts() {
+    const stateObj = this._hass && this._config ? this._hass.states[this._config.entity] : undefined;
+    const list = stateObj ? stateObj.attributes.shortcuts : undefined;
+    return Array.isArray(list) ? list : [];
+  }
+
+  // Builds the whole card. Runs when the config or the list changes; a change
+  // in what is loading only toggles the spinners (_updateBusy).
+  _render() {
+    if (!this._config) return;
+    const root = this.shadowRoot;
+    root.replaceChildren();
+    this._tiles.clear();
+    const style = document.createElement("style");
+    style.textContent = STYLE;
+    root.append(style);
+    if (!this._hass) return;
+
+    this._stateObj = this._hass.states[this._config.entity];
+    if (!this._stateObj) {
+      root.append(this._message(`Entity not found: ${this._config.entity}`));
+      return;
+    }
+    const shortcuts = this._shortcuts();
+    if (!shortcuts.length) {
+      root.append(this._message("No music shortcuts yet."));
+      return;
+    }
+
+    const grid = document.createElement("div");
+    grid.className = "grid";
+    grid.style.setProperty("--durbin-columns", String(this._columns()));
+    for (const shortcut of shortcuts) {
+      const tile = this._tile(shortcut);
+      this._tiles.set(shortcut.media_id, tile);
+      grid.append(tile);
+    }
+    root.append(grid);
+    this._updateBusy();
+  }
+
+  _tile(shortcut) {
+    const name = String(shortcut.name || shortcut.media_id || "");
+    const subtitle = String(shortcut.subtitle || "");
+    const tile = document.createElement("button");
+    tile.className = "tile";
+    tile.type = "button";
+    tile.title = subtitle ? `${name} · ${subtitle}` : name;
+    tile.setAttribute("aria-label", tile.title);
+
+    const label = document.createElement("div");
+    label.className = "label";
+    label.textContent = name;
+    tile.append(label);
+
+    const artUrl = String(shortcut.art_url || "");
+    if (ART_URL.test(artUrl)) {
+      const art = document.createElement("div");
+      art.className = "art";
+      art.style.backgroundImage = `url("${artUrl}")`;
+      tile.append(art);
+    }
+
+    tile.addEventListener("click", () => this._play(shortcut));
+    return tile;
+  }
+
+  _updateBusy() {
+    const entityId = this._config.loading_entity;
+    const loading = entityId && this._hass ? this._hass.states[entityId] : undefined;
+    const loadingId = loading ? loading.state : undefined;
+    for (const [mediaId, tile] of this._tiles) {
+      const busy = this._pending.has(mediaId) || loadingId === mediaId;
+      const overlay = tile.querySelector(".busy");
+      if (busy && !overlay) {
+        const div = document.createElement("div");
+        div.className = "busy";
+        const spinner = document.createElement("ha-spinner");
+        spinner.setAttribute("size", "small");
+        div.append(spinner);
+        tile.append(div);
+        tile.setAttribute("aria-busy", "true");
+      } else if (!busy && overlay) {
+        overlay.remove();
+        tile.removeAttribute("aria-busy");
+      }
+    }
+  }
+
+  _message(text) {
+    const div = document.createElement("div");
+    div.className = "message";
+    div.textContent = text;
+    return div;
+  }
+
+  async _play(shortcut) {
+    if (!this._hass || this._pending.has(shortcut.media_id)) return;
+    const [domain, service] = this._config.play_action.split(".");
+    const data = {
+      ...this._config.play_data,
+      media_id: shortcut.media_id,
+      [this._config.shuffle_field]: Boolean(shortcut.shuffle),
+    };
+    this._pending.add(shortcut.media_id);
+    this._updateBusy();
+    try {
+      await this._hass.callService(domain, service, data);
+    } catch (err) {
+      console.warn(`${MUSIC_CARD}: ${this._config.play_action} failed`, err);
+      this.dispatchEvent(
+        new CustomEvent("hass-notification", {
+          detail: { message: `Couldn't play ${shortcut.name}: ${(err && err.message) || err}` },
+          bubbles: true,
+          composed: true,
+        }),
+      );
+    } finally {
+      this._pending.delete(shortcut.media_id);
+      this._updateBusy();
+    }
+  }
+}
+
+if (!customElements.get(MUSIC_CARD)) {
+  customElements.define(MUSIC_CARD, DurbinMusicShortcutsCard);
+  window.customCards = window.customCards || [];
+  window.customCards.push({
+    type: MUSIC_CARD,
+    name: "Music shortcuts",
+    description: "A grid of album and playlist tiles from Durbin Custom Tools.",
+  });
+}

@@ -6,7 +6,9 @@ Durbin Custom Tools is a Home Assistant custom integration (domain `durbin`) tha
 
 | Path | What it is |
 |---|---|
-| `custom_components/durbin/` | The integration: `manifest.json`, the config flow, `translations/en.json`, and one module per feature |
+| `custom_components/durbin/` | The integration: `manifest.json`, the config flow, `translations/en.json`, the actions in `services.yaml`, and the platforms (`sensor.py`) |
+| `custom_components/durbin/<feature>/` | One package per feature, such as `music_shortcuts/` |
+| `custom_components/durbin/frontend/` | The dashboard cards, plain JavaScript with no build step, loaded on every dashboard |
 | `tests/` | Tests, run with `pytest-homeassistant-custom-component` |
 | `hacs.json` | What the Marketplace reads: the name and the minimum Home Assistant version |
 
@@ -27,6 +29,8 @@ CI runs these, plus `hassfest` and the Marketplace's validator.
 - **Tests and examples use made-up values**, such as `media_player.living_room` or `192.0.2.10`.
 - **Comments say why**, not what the code beside them already states.
 - **One integration, many features.** A feature that grows large enough to stand alone moves to its own repository.
+- **Actions that change data are admin-only** (`async_register_admin_service`), and are registered in `async_setup`, so they exist and explain themselves while no entry is loaded.
+- **Cards render untrusted text with `textContent`**, never as HTML: names can come from outside sources.
 
 ## Releasing
 
