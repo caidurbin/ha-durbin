@@ -8,7 +8,7 @@ A Home Assistant custom integration that collects small tools in one place.
 2. Install **Durbin Custom Tools** and restart Home Assistant.
 3. Add the integration under **Settings > Devices & services**.
 
-Requires Home Assistant 2026.10 or later.
+Requires Home Assistant 2026.10 or later. Report problems in this repository's issues.
 
 ## Tools
 
