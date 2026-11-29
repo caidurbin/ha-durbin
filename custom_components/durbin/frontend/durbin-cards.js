@@ -2,13 +2,18 @@
 // on every dashboard. Plain JavaScript, with no build step.
 
 const MUSIC_CARD = "durbin-music-shortcuts-card";
+const CONTROLS_CARD = "durbin-music-controls-card";
 const SERVICE = /^[a-z0-9_]+\.[a-z0-9_]+$/;
 // Art URLs come from the integration, but they are checked before going into
 // CSS, so a bad value can't break out of url("...").
 const ART_URL = /^\/[A-Za-z0-9_./-]+$/;
 
-const STYLE = `
+const BASE_STYLE = `
   :host { display: block; }
+  .message { padding: 16px; color: var(--secondary-text-color); }
+`;
+
+const STYLE = `${BASE_STYLE}
   .grid {
     display: grid;
     grid-template-columns: repeat(var(--durbin-columns, 4), minmax(0, 1fr));
@@ -59,8 +64,25 @@ const STYLE = `
     background: rgba(0, 0, 0, 0.45);
     pointer-events: none;
   }
-  .message { padding: 16px; color: var(--secondary-text-color); }
 `;
+
+function message(text) {
+  const div = document.createElement("div");
+  div.className = "message";
+  div.textContent = text;
+  return div;
+}
+
+// Shows a toast, as Home Assistant's own cards do when an action fails.
+function notify(card, text, err) {
+  card.dispatchEvent(
+    new CustomEvent("hass-notification", {
+      detail: { message: `${text}: ${(err && err.message) || err}` },
+      bubbles: true,
+      composed: true,
+    }),
+  );
+}
 
 class DurbinMusicShortcutsCard extends HTMLElement {
   constructor() {
@@ -144,12 +166,12 @@ class DurbinMusicShortcutsCard extends HTMLElement {
 
     this._stateObj = this._hass.states[this._config.entity];
     if (!this._stateObj) {
-      root.append(this._message(`Entity not found: ${this._config.entity}`));
+      root.append(message(`Entity not found: ${this._config.entity}`));
       return;
     }
     const shortcuts = this._shortcuts();
     if (!shortcuts.length) {
-      root.append(this._message("No music shortcuts yet."));
+      root.append(message("No music shortcuts yet."));
       return;
     }
 
@@ -217,13 +239,6 @@ class DurbinMusicShortcutsCard extends HTMLElement {
     }
   }
 
-  _message(text) {
-    const div = document.createElement("div");
-    div.className = "message";
-    div.textContent = text;
-    return div;
-  }
-
   async _play(shortcut) {
     if (!this._hass || this._pending.has(shortcut.media_id)) return;
     const [domain, service] = this._config.play_action.split(".");
@@ -238,13 +253,7 @@ class DurbinMusicShortcutsCard extends HTMLElement {
       await this._hass.callService(domain, service, data);
     } catch (err) {
       console.warn(`${MUSIC_CARD}: ${this._config.play_action} failed`, err);
-      this.dispatchEvent(
-        new CustomEvent("hass-notification", {
-          detail: { message: `Couldn't play ${shortcut.name}: ${(err && err.message) || err}` },
-          bubbles: true,
-          composed: true,
-        }),
-      );
+      notify(this, `Couldn't play ${shortcut.name}`, err);
     } finally {
       this._pending.delete(shortcut.media_id);
       this._updateBusy();
@@ -252,12 +261,214 @@ class DurbinMusicShortcutsCard extends HTMLElement {
   }
 }
 
-if (!customElements.get(MUSIC_CARD)) {
-  customElements.define(MUSIC_CARD, DurbinMusicShortcutsCard);
-  window.customCards = window.customCards || [];
-  window.customCards.push({
+const MEDIA_PLAYER = /^media_player\.[a-z0-9_]+$/;
+const PLAYING = ["playing", "buffering"];
+const DEFAULT_QUIET = 0.45;
+const DEFAULT_LOUD = 0.6;
+
+const CONTROLS_STYLE = `${BASE_STYLE}
+  .row {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: var(--durbin-gap, 8px);
+  }
+  /* In a narrow button the name wraps below the icon, rather than breaking
+     mid-word beside it. */
+  .control {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    align-content: center;
+    justify-content: center;
+    gap: 2px var(--durbin-control-gap, 8px);
+    overflow: hidden;
+    min-width: 0;
+    height: var(--durbin-control-height, 56px);
+    padding: 0 12px;
+    box-sizing: border-box;
+    cursor: pointer;
+    border-radius: var(--durbin-control-radius, var(--ha-card-border-radius, 12px));
+    border: var(--ha-card-border-width, 1px) solid var(--ha-card-border-color, var(--divider-color, #e0e0e0));
+    background: var(--ha-card-background, var(--card-background-color, #fff));
+    box-shadow: var(--ha-card-box-shadow, none);
+    color: var(--primary-text-color);
+    font: inherit;
+    font-size: var(--durbin-control-font-size, 14px);
+    font-weight: 500;
+  }
+  .control:focus-visible { outline: 2px solid var(--primary-color); outline-offset: 2px; }
+  .control:disabled { cursor: default; color: var(--disabled-text-color, #9b9b9b); }
+  .control ha-icon {
+    flex: none;
+    --mdc-icon-size: var(--durbin-control-icon-size, 24px);
+    width: var(--durbin-control-icon-size, 24px);
+    height: var(--durbin-control-icon-size, 24px);
+  }
+  .name {
+    min-width: 0;
+    overflow: hidden;
+    text-align: center;
+    line-height: 1.15;
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+  }
+`;
+
+function volumeLevel(config, key, fallback) {
+  const value = config[key];
+  if (value === undefined) return fallback;
+  if (typeof value !== "number" || !(value >= 0 && value <= 1)) {
+    throw new Error(`${key} must be a volume level from 0 to 1, such as ${fallback}.`);
+  }
+  return value;
+}
+
+class DurbinMusicControlsCard extends HTMLElement {
+  constructor() {
+    super();
+    this.attachShadow({ mode: "open" });
+  }
+
+  static getStubConfig(hass) {
+    const entity = Object.keys(hass.states).find((id) => id.startsWith("media_player."));
+    return { entity: entity || "media_player.living_room" };
+  }
+
+  setConfig(config) {
+    if (!config || typeof config.entity !== "string" || !MEDIA_PLAYER.test(config.entity)) {
+      throw new Error("Set entity to a media player, such as media_player.living_room.");
+    }
+    const showNames = config.show_names === undefined ? true : config.show_names;
+    if (typeof showNames !== "boolean") {
+      throw new Error("show_names must be true or false.");
+    }
+    this._config = {
+      ...config,
+      quiet_volume: volumeLevel(config, "quiet_volume", DEFAULT_QUIET),
+      loud_volume: volumeLevel(config, "loud_volume", DEFAULT_LOUD),
+      show_names: showNames,
+    };
+    // undefined, unlike any state, so the next hass renders the buttons.
+    this._shownState = undefined;
+    this._render();
+  }
+
+  set hass(hass) {
+    this._hass = hass;
+    // A wrapper card can hand over hass before the config.
+    if (!this._config) return;
+    // A playing player's state object changes with every position update;
+    // only a new state changes the buttons.
+    if (this._currentState() !== this._shownState) this._render();
+  }
+
+  getCardSize() {
+    return 1;
+  }
+
+  getGridOptions() {
+    return { columns: "full", rows: "auto" };
+  }
+
+  _currentState() {
+    const stateObj = this._hass ? this._hass.states[this._config.entity] : undefined;
+    return stateObj ? stateObj.state : null;
+  }
+
+  _render() {
+    if (!this._config) return;
+    const root = this.shadowRoot;
+    // Pressing Play or Pause changes the state and so rebuilds the buttons;
+    // focus goes back to the same place, for keyboard and switch users.
+    const focused = [...root.querySelectorAll(".control")].indexOf(root.activeElement);
+    root.replaceChildren();
+    const style = document.createElement("style");
+    style.textContent = CONTROLS_STYLE;
+    root.append(style);
+    if (!this._hass) return;
+
+    const state = (this._shownState = this._currentState());
+    if (state === null) {
+      root.append(message(`Entity not found: ${this._config.entity}`));
+      return;
+    }
+    const available = state !== "unavailable";
+    const { quiet_volume: quiet, loud_volume: loud } = this._config;
+    const row = document.createElement("div");
+    row.className = "row";
+    row.append(
+      this._button("Quiet", "mdi:volume-low", available, () =>
+        this._call("volume_set", { volume_level: quiet }),
+      ),
+      this._button("Loud", "mdi:volume-high", available, () =>
+        this._call("volume_set", { volume_level: loud }),
+      ),
+      PLAYING.includes(state)
+        ? this._button("Pause", "mdi:pause", true, () => this._call("media_pause"))
+        : state === "paused"
+          ? this._button("Play", "mdi:play", true, () => this._call("media_play"))
+          : this._button("Nothing to play", "mdi:music-note-off", false),
+    );
+    root.append(row);
+    const refocus = row.children[focused];
+    if (refocus && !refocus.disabled) refocus.focus();
+  }
+
+  _button(name, icon, enabled, onClick) {
+    const button = document.createElement("button");
+    button.className = "control";
+    button.type = "button";
+    button.title = name;
+    button.setAttribute("aria-label", name);
+    button.disabled = !enabled;
+    const iconEl = document.createElement("ha-icon");
+    iconEl.setAttribute("icon", icon);
+    button.append(iconEl);
+    if (this._config.show_names) {
+      const label = document.createElement("span");
+      label.className = "name";
+      label.textContent = name;
+      button.append(label);
+    }
+    if (onClick) button.addEventListener("click", onClick);
+    return button;
+  }
+
+  async _call(service, data = {}) {
+    if (!this._hass) return;
+    try {
+      await this._hass.callService("media_player", service, {
+        ...data,
+        entity_id: this._config.entity,
+      });
+    } catch (err) {
+      console.warn(`${CONTROLS_CARD}: media_player.${service} failed`, err);
+      const stateObj = this._hass.states[this._config.entity];
+      const name = (stateObj && stateObj.attributes.friendly_name) || this._config.entity;
+      notify(this, `Couldn't change ${name}`, err);
+    }
+  }
+}
+
+const CARD_TYPES = [
+  {
     type: MUSIC_CARD,
+    element: DurbinMusicShortcutsCard,
     name: "Music shortcuts",
     description: "A grid of album and playlist tiles from Durbin Custom Tools.",
-  });
+  },
+  {
+    type: CONTROLS_CARD,
+    element: DurbinMusicControlsCard,
+    name: "Music controls",
+    description: "Quiet and loud volume presets, and play or pause, for one media player.",
+  },
+];
+
+window.customCards = window.customCards || [];
+for (const { type, element, name, description } of CARD_TYPES) {
+  if (customElements.get(type)) continue;
+  customElements.define(type, element);
+  window.customCards.push({ type, name, description });
 }

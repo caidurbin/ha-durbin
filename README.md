@@ -47,6 +47,28 @@ busy_entity: script.play_music                # optional, see below
 
 A tap runs `play_action` with `media_id`, the shuffle setting under `shuffle_field`, and anything in `play_data`. The tile shows a spinner until the action returns. With `loading_entity`, it also shows one on every dashboard while that entity's state equals the tile's media ID, which a script can set while it starts playback. With `busy_entity` as well, that spinner shows only while `busy_entity` is on, typically the script that sets `loading_entity`: if the script stops before clearing it, the spinner still goes. If `busy_entity` doesn't exist, that spinner never shows.
 
+### Music controls
+
+A card with three buttons for one media player: **Quiet** and **Loud** set its volume to a preset level, and the third follows the player: **Pause** while it plays, **Play** while it's paused, and **Nothing to play** otherwise. Put it beside the music shortcuts to control what they play.
+
+```yaml
+type: custom:durbin-music-controls-card
+entity: media_player.living_room   # the player the buttons control
+quiet_volume: 0.45                 # optional, default 0.45: the level Quiet sets, from 0 to 1
+loud_volume: 0.6                   # optional, default 0.6: the level Loud sets, from 0 to 1
+show_names: true                   # optional, default true: false shows the icons alone
+```
+
+The volume buttons are disabled while the player is unavailable. To make the buttons larger, as on a wall tablet, set these CSS custom properties on an element that contains the card:
+
+| Property | Default |
+|---|---|
+| `--durbin-control-height` | `56px` |
+| `--durbin-control-font-size` | `14px` |
+| `--durbin-control-icon-size` | `24px` |
+| `--durbin-control-radius` | the theme's card radius |
+| `--durbin-control-gap` | `8px`, between the icon and the name |
+
 ## License
 
 MIT

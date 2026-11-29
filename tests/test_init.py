@@ -37,4 +37,6 @@ async def test_cards_file_is_served(hass: HomeAssistant, hass_client) -> None:
     client = await hass_client()
     resp = await client.get("/durbin/frontend/durbin-cards.js")
     assert resp.status == 200
-    assert "durbin-music-shortcuts-card" in await resp.text()
+    text = await resp.text()
+    assert "durbin-music-shortcuts-card" in text
+    assert "durbin-music-controls-card" in text

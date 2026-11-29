@@ -7,7 +7,8 @@ a stand-in for Home Assistant's `hass` object with made-up data, in a dark and
 a light theme. Open it in a browser, or screenshot it, to check how a card
 looks without a Home Assistant instance. It covers what a card shows for a
 list of tiles, tiles without art, long names, a tile that is loading, an empty
-list and a missing entity.
+list and a missing entity; and the music controls for a player that is playing,
+paused, idle or unavailable, without names, larger, and for a missing entity.
 """
 
 from __future__ import annotations
@@ -20,6 +21,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 CARDS = ROOT / "custom_components" / "durbin" / "frontend" / "durbin-cards.js"
 SENSOR = "sensor.durbin_custom_tools_music_shortcuts"
+PLAYER = "media_player.living_room"
 # A placeholder for the art path: written out in full, some screenshot tools
 # try to load it as a local file.
 ART = "@ART@"
@@ -95,6 +97,17 @@ customElements.define("ha-spinner", class extends HTMLElement {
       + 'display:block"></span>';
   }
 });
+// Home Assistant draws Material Design Icons; a character stands in for each.
+const GLYPHS = { "mdi:volume-low": "q", "mdi:volume-high": "L", "mdi:pause": "‖",
+  "mdi:play": "▶", "mdi:music-note-off": "∅" };
+customElements.define("ha-icon", class extends HTMLElement {
+  connectedCallback() {
+    this.style.cssText = "display:inline-flex;align-items:center;"
+      + "justify-content:center;font-size:var(--mdc-icon-size,24px);"
+      + "line-height:1;font-weight:700";
+    this.textContent = GLYPHS[this.getAttribute("icon")] || "?";
+  }
+});
 """
 
 MOUNT = """
@@ -103,10 +116,11 @@ const fill = (o) => JSON.parse(JSON.stringify(o).split("@ART@").join(ART));
 const COVERS = fill(__COVERS__);
 const ALL = fill(__SHORTCUTS__);
 const SENSOR = __SENSOR__;
+const PLAYER = __PLAYER__;
 const calls = [];
 
-function mount(slot, config, states) {
-  const card = document.createElement("durbin-music-shortcuts-card");
+function mount(slot, config, states, type = "durbin-music-shortcuts-card") {
+  const card = document.createElement(type);
   card.setConfig(config);
   slot.append(card);
   card.hass = {
@@ -147,8 +161,23 @@ for (const theme of document.querySelectorAll(".theme")) {
     { [SENSOR]: { state: "0", attributes: { shortcuts: [] } } });
   mount(slot("missing"),
     { entity: "sensor.missing", play_action: "script.play_music" }, {});
+
+  const controls = (name, config, state) => mount(slot(name),
+    { entity: PLAYER, ...config },
+    state === undefined ? {} : { [PLAYER]: { state, attributes: {} } },
+    "durbin-music-controls-card");
+  controls("playing", {}, "playing");
+  controls("paused", {}, "paused");
+  controls("idle", {}, "idle");
+  controls("unavailable", {}, "unavailable");
+  controls("nonames", { show_names: false }, "playing");
+  controls("large", {}, "idle");
+  controls("nocontrols", {}, undefined);
 }
 console.log("first tap sent:", JSON.stringify(calls[0]));
+document.querySelector('[data-slot="paused"]').firstChild.shadowRoot
+  .querySelector(".control").click();
+console.log("quiet tap sent:", JSON.stringify(calls[calls.length - 1]));
 """
 
 
@@ -168,6 +197,18 @@ def theme_block(name: str, values: dict[str, str]) -> str:
     <div><h3>An empty list, and a missing entity</h3>
       <div data-slot="empty"></div><div data-slot="missing"></div></div>
   </div>
+  <h2 style="margin-top: 24px">Music controls</h2>
+  <div class="row">
+    <div><h3>Playing</h3><div data-slot="playing"></div></div>
+    <div><h3>Paused</h3><div data-slot="paused"></div></div>
+    <div><h3>Idle: nothing to play</h3><div data-slot="idle"></div></div>
+    <div><h3>Unavailable</h3><div data-slot="unavailable"></div></div>
+    <div><h3>show_names: false</h3><div data-slot="nonames"></div></div>
+    <div><h3>A missing entity</h3><div data-slot="nocontrols"></div></div>
+  </div>
+  <h3 style="margin-top: 16px">Larger, through the card's custom properties, in a
+    narrow column: names wrap</h3>
+  <div class="large" data-slot="large"></div>
 </section>"""
 
 
@@ -177,6 +218,7 @@ def page() -> str:
         MOUNT.replace("__COVERS__", json.dumps(covers))
         .replace("__SHORTCUTS__", json.dumps(SHORTCUTS))
         .replace("__SENSOR__", json.dumps(SENSOR))
+        .replace("__PLAYER__", json.dumps(PLAYER))
     )
     themes = "".join(theme_block(n, v) for n, v in THEMES.items())
     return f"""<!doctype html>
@@ -188,6 +230,9 @@ def page() -> str:
   h3 {{ margin: 0 0 8px; font-size: 13px; font-weight: 600;
         color: var(--secondary-text-color); }}
   .row {{ display: grid; grid-template-columns: 1fr 1fr; gap: 16px; margin-top: 16px; }}
+  .large {{ max-width: 420px; --durbin-control-height: 104px;
+            --durbin-control-font-size: 26px; --durbin-control-icon-size: 44px;
+            --durbin-control-radius: 12px; }}
 </style></head><body>
 {themes}
 <script>{SCRIPT}</script>
