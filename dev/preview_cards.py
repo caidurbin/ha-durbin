@@ -8,7 +8,8 @@ a light theme. Open it in a browser, or screenshot it, to check how a card
 looks without a Home Assistant instance. It covers what a card shows for a
 list of tiles, tiles without art, long names, a tile that is loading, an empty
 list and a missing entity; and the music controls for a player that is playing,
-paused, idle or unavailable, without names, larger, and for a missing entity.
+paused or idle, with and without names, with buttons of one's own, and for a
+missing entity. Home Assistant's button card stands in as a plain box.
 """
 
 from __future__ import annotations
@@ -97,16 +98,40 @@ customElements.define("ha-spinner", class extends HTMLElement {
       + 'display:block"></span>';
   }
 });
-// Home Assistant draws Material Design Icons; a character stands in for each.
-const GLYPHS = { "mdi:volume-low": "q", "mdi:volume-high": "L", "mdi:pause": "‖",
-  "mdi:play": "▶", "mdi:music-note-off": "∅" };
-customElements.define("ha-icon", class extends HTMLElement {
-  connectedCallback() {
-    this.style.cssText = "display:inline-flex;align-items:center;"
-      + "justify-content:center;font-size:var(--mdc-icon-size,24px);"
-      + "line-height:1;font-weight:700";
-    this.textContent = GLYPHS[this.getAttribute("icon")] || "?";
+// A stand-in for Home Assistant's button card, made by its card helpers. It
+// draws a character for each icon, and records the action a tap would run.
+const GLYPHS = { "mdi:piano": "♪", "mdi:bullhorn": "!", "mdi:pause": "‖",
+  "mdi:play": "▶", "mdi:music-note-off": "∅", "mdi:speaker-play": "◉" };
+const taps = [];
+customElements.define("preview-button", class extends HTMLElement {
+  setConfig(config) {
+    const height = ((config.styles || {}).card || []).find((s) => s.height);
+    this.innerHTML = "";
+    const card = document.createElement("div");
+    card.style.cssText = "height:" + (height ? height.height : "100%") + ";"
+      + "box-sizing:border-box;display:flex;flex-direction:column;"
+      + "align-items:center;justify-content:center;gap:4px;cursor:pointer;"
+      + "border-radius:12px;border:1px solid var(--divider-color);"
+      + "background:var(--card-background-color);font-size:16px";
+    const icon = document.createElement("div");
+    icon.style.cssText = "font-size:22px;font-weight:700";
+    icon.textContent = GLYPHS[config.icon] || "?";
+    card.append(icon);
+    if (config.show_name !== false) {
+      const name = document.createElement("div");
+      name.textContent = config.name;
+      card.append(name);
+    }
+    card.addEventListener("click", () => taps.push(config.tap_action));
+    this.append(card);
   }
+});
+window.loadCardHelpers = async () => ({
+  createCardElement: (config) => {
+    const el = document.createElement("preview-button");
+    el.setConfig(config);
+    return el;
+  },
 });
 """
 
@@ -166,18 +191,27 @@ for (const theme of document.querySelectorAll(".theme")) {
     { entity: PLAYER, ...config },
     state === undefined ? {} : { [PLAYER]: { state, attributes: {} } },
     "durbin-music-controls-card");
-  controls("playing", {}, "playing");
-  controls("paused", {}, "paused");
-  controls("idle", {}, "idle");
-  controls("unavailable", {}, "unavailable");
-  controls("nonames", { show_names: false }, "playing");
-  controls("large", {}, "idle");
-  controls("nocontrols", {}, undefined);
+  const icons = { button: { show_name: false } };
+  controls("playing", icons, "playing");
+  controls("paused", icons, "paused");
+  controls("idle", icons, "idle");
+  controls("names", {}, "paused");
+  const tall = { type: "custom:button-card", styles: { card: [{ height: "72px" }] } };
+  controls("own", {
+    columns: 2,
+    button: tall,
+    buttons: ["quiet", "loud",
+      { ...tall, name: "Play here", icon: "mdi:speaker-play" }, "play_pause"],
+  }, "playing");
+  controls("nocontrols", icons, undefined);
 }
 console.log("first tap sent:", JSON.stringify(calls[0]));
-document.querySelector('[data-slot="paused"]').firstChild.shadowRoot
-  .querySelector(".control").click();
-console.log("quiet tap sent:", JSON.stringify(calls[calls.length - 1]));
+// The controls make their buttons once the card helpers have loaded.
+setTimeout(() => {
+  const paused = document.querySelector('[data-slot="paused"]').firstChild;
+  paused.shadowRoot.querySelector("preview-button > div").click();
+  console.log("background tap:", JSON.stringify(taps[taps.length - 1]));
+}, 0);
 """
 
 
@@ -198,17 +232,19 @@ def theme_block(name: str, values: dict[str, str]) -> str:
       <div data-slot="empty"></div><div data-slot="missing"></div></div>
   </div>
   <h2 style="margin-top: 24px">Music controls</h2>
+  <h3>In a one-row cell of a sections view, without names: playing, paused,
+    and idle</h3>
+  <div class="cell" style="height: 56px" data-slot="playing"></div>
+  <div class="cell" style="height: 56px; margin-top: 8px" data-slot="paused"></div>
+  <div class="cell" style="height: 56px; margin-top: 8px" data-slot="idle"></div>
   <div class="row">
-    <div><h3>Playing</h3><div data-slot="playing"></div></div>
-    <div><h3>Paused</h3><div data-slot="paused"></div></div>
-    <div><h3>Idle: nothing to play</h3><div data-slot="idle"></div></div>
-    <div><h3>Unavailable</h3><div data-slot="unavailable"></div></div>
-    <div><h3>show_names: false</h3><div data-slot="nonames"></div></div>
-    <div><h3>A missing entity</h3><div data-slot="nocontrols"></div></div>
+    <div><h3>With names, in a two-row cell</h3>
+      <div class="cell" style="height: 120px" data-slot="names"></div></div>
+    <div><h3>2 columns, taller buttons, and a button of one's own</h3>
+      <div data-slot="own"></div></div>
   </div>
-  <h3 style="margin-top: 16px">Larger, through the card's custom properties, in a
-    narrow column: names wrap</h3>
-  <div class="large" data-slot="large"></div>
+  <h3 style="margin-top: 16px">A missing entity: the buttons of an idle player</h3>
+  <div class="cell" style="height: 56px" data-slot="nocontrols"></div>
 </section>"""
 
 
@@ -230,9 +266,6 @@ def page() -> str:
   h3 {{ margin: 0 0 8px; font-size: 13px; font-weight: 600;
         color: var(--secondary-text-color); }}
   .row {{ display: grid; grid-template-columns: 1fr 1fr; gap: 16px; margin-top: 16px; }}
-  .large {{ max-width: 420px; --durbin-control-height: 104px;
-            --durbin-control-font-size: 26px; --durbin-control-icon-size: 44px;
-            --durbin-control-radius: 12px; }}
 </style></head><body>
 {themes}
 <script>{SCRIPT}</script>
