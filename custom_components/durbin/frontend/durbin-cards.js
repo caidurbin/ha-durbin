@@ -261,19 +261,21 @@ const DEFAULT_LOUD = 0.6;
 
 // Fills the card's height, so that in a sections view each button fills its
 // cell as a button card of its own would; elsewhere the rows take the height
-// of the buttons. The gaps are those of a sections grid, or of a grid card.
+// of the buttons. The rows' minimum is 0, not their content, because a button
+// card's icon grows with its width and would otherwise make a row taller than
+// its cell. The gaps are those of a sections grid, or of a grid card.
 const CONTROLS_STYLE = `
   :host { display: block; height: 100%; }
   [hidden] { display: none !important; }
   .grid {
     display: grid;
     grid-template-columns: repeat(var(--durbin-columns, 3), minmax(0, 1fr));
-    grid-auto-rows: 1fr;
+    grid-auto-rows: minmax(0, 1fr);
     column-gap: var(--column-gap, var(--grid-card-gap, 8px));
     row-gap: var(--row-gap, var(--grid-card-gap, 8px));
     height: 100%;
   }
-  .slot { min-width: 0; }
+  .slot { min-width: 0; min-height: 0; }
   .message { padding: 16px; color: var(--secondary-text-color); }
 `;
 
