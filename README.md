@@ -86,6 +86,65 @@ buttons:
   - play_pause
 ```
 
+### TV rooms
+
+Each room with a TV is described once: its display, and optionally a receiver that switches inputs and a streamer that opens apps. Its activities are what it can be put on: an app on the streamer, or a receiver input such as a games console. Two actions, which anyone may run, use them:
+
+| Action | What it does |
+|---|---|
+| `durbin.start_tv_activity` | Turns on the display, the receiver, and the streamer for an app. Once the display is on, it sets the display's input unless the display is already on it, and at the same time sets the receiver's input and opens the app. |
+| `durbin.turn_off_tv_room` | Turns off the display and the receiver, then the streamer, unless another room with the same streamer is still on. |
+
+A room counts as on while its receiver is, or its display when it has no receiver. So two rooms that share a streamer through a receiver's zones can be turned off one at a time.
+
+Admins change the rooms with `durbin.set_tv_room`, which adds a room or replaces the one with the same ID, and `durbin.remove_tv_room`:
+
+```yaml
+action: durbin.set_tv_room
+data:
+  room: den                           # lower-case letters, digits and underscores
+  name: Den
+  display: media_player.den_tv
+  display_input: HDMI 1               # optional: the display's input for the receiver
+  receiver: media_player.den_receiver # optional
+  streamer: media_player.streaming_box  # optional: where apps open; may be the display
+  streamer_input: Streaming box       # optional: the receiver input the streamer is on
+  activities:
+    - name: Videos
+      icon: mdi:play
+      app: Video App                  # opens on the streamer
+    - name: Console
+      icon: mdi:gamepad-variant
+      receiver_source: Game           # sets the receiver's input
+      columns: 3                      # optional, default 6: the button's width in the card
+      show_name: false                # optional, default true
+  volume_entity: media_player.den_receiver  # optional, for the volume buttons
+  volume_buttons:                     # optional
+    - name: Quieter
+      icon: mdi:volume-minus
+      step: down                      # or up
+    - name: Medium
+      icon: mdi:volume-medium
+      level: 0.4
+      columns: 4                      # optional, default 4
+  off_action:                         # optional: run instead of turning the display off
+    action: script.den_tv_art_mode
+```
+
+The display has 10 seconds to turn on before its input is set; if it doesn't, the action reports it. The sensor `sensor.durbin_custom_tools_tv_rooms` holds the rooms: its state is how many there are, and its `rooms` attribute the rooms, without their off actions.
+
+#### The card
+
+```yaml
+type: custom:durbin-tv-room-card
+entity: sensor.durbin_custom_tools_tv_rooms
+room: den
+part: activities   # optional: activities (the default) or volume
+button: {}         # optional: a card config merged into every button
+```
+
+`activities` shows a button for each activity, then Off, a full row with a power icon; `volume` shows the volume buttons. The buttons are Home Assistant's button cards. The card takes the whole width of its section and lays them out in the section's own grid, with rows as tall as a button card with its name. So each button sits where it would as a card of its own with `grid_options: {columns: <its columns>, rows: 2}`, except that the card ends on a full row: a card after it starts on the next row. A long press or double tap on a button does nothing.
+
 ## License
 
 MIT
