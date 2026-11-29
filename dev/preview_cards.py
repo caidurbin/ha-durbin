@@ -7,7 +7,9 @@ a stand-in for Home Assistant's `hass` object with made-up data, in a dark and
 a light theme. Open it in a browser, or screenshot it, to check how a card
 looks without a Home Assistant instance. It covers what a card shows for a
 list of tiles, tiles without art, long names, a tile that is loading, an empty
-list and a missing entity.
+list and a missing entity; and the music controls for a player that is playing,
+paused or idle, with and without names, with buttons of one's own, and for a
+missing entity. Home Assistant's button card stands in as a plain box.
 """
 
 from __future__ import annotations
@@ -20,6 +22,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 CARDS = ROOT / "custom_components" / "durbin" / "frontend" / "durbin-cards.js"
 SENSOR = "sensor.durbin_custom_tools_music_shortcuts"
+PLAYER = "media_player.living_room"
 # A placeholder for the art path: written out in full, some screenshot tools
 # try to load it as a local file.
 ART = "@ART@"
@@ -68,6 +71,39 @@ SHORTCUTS = [
     shortcut(8, "playlist", "Workout", "Example Curator", 5),
 ]
 
+# Material Design Icons paths (Pictogrammers, Apache 2.0), for the stand-in button.
+ICONS = {
+    "mdi:piano": (
+        "M20 2H4C2.9 2 2 2.9 2 4V20C2 21.11 2.9 22 4 22H20C21.11 22 22 21"
+        ".11 22 20V4C22 2.9 21.11 2 20 2M14.74 14H15V20H9V14H9.31C9.86 14"
+        " 10.3 13.56 10.3 13V4H13.75V13C13.75 13.56 14.19 14 14.74 14M4 4"
+        "H6.8V13C6.8 13.56 7.24 14 7.79 14H8V20H4V4M20 20H16V14H16.26C16."
+        "81 14 17.25 13.56 17.25 13V4H20V20Z"
+    ),
+    "mdi:bullhorn": (
+        "M12,8H4A2,2 0 0,0 2,10V14A2,2 0 0,0 4,16H5V20A1,1 0 0,0 6,21H8A1"
+        ",1 0 0,0 9,20V16H12L17,20V4L12,8M21.5,12C21.5,13.71 20.54,15.26 "
+        "19,16V8C20.53,8.75 21.5,10.3 21.5,12Z"
+    ),
+    "mdi:pause": ("M14,19H18V5H14M6,19H10V5H6V19Z"),
+    "mdi:play": ("M8,5.14V19.14L19,12.14L8,5.14Z"),
+    "mdi:music-note-off": (
+        "M4.27 3L3 4.27L12 13.27V13.55C11.41 13.21 10.73 13 10 13C7.79 13"
+        " 6 14.79 6 17S7.79 21 10 21 14 19.21 14 17V15.27L19.73 21L21 19."
+        "73L4.27 3M14 7H18V3H12V8.18L14 10.18Z"
+    ),
+    "mdi:speaker-play": (
+        "M16 15V21L21 18L16 15M12.28 19.81C11.87 19.92 11.45 20 11 20C8.2"
+        "4 20 6 17.76 6 15S8.24 10 11 10C12.89 10 14.5 11.06 15.37 12.61C"
+        "16.16 12.23 17.06 12 18 12V4C18 2.89 17.1 2 16 2H6C4.89 2 4 2.89"
+        " 4 4V20C4 21.11 4.89 22 6 22H13.54C13 21.37 12.54 20.63 12.28 19"
+        ".81M11 4C12.11 4 13 4.89 13 6S12.11 8 11 8C9.89 8 9 7.1 9 6C9 4."
+        "89 9.89 4 11 4M13.74 13.78C12.7 14.82 12.06 16.24 12 17.81C11.69"
+        " 17.93 11.36 18 11 18C9.34 18 8 16.66 8 15S9.34 12 11 12C12.22 1"
+        "2 13.27 12.73 13.74 13.78Z"
+    ),
+}
+
 THEMES = {
     "dark": {
         "--primary-text-color": "#e1e1e1",
@@ -75,6 +111,7 @@ THEMES = {
         "--card-background-color": "#1c1c1c",
         "--divider-color": "rgba(225,225,225,.12)",
         "--primary-color": "#03a9f4",
+        "--state-icon-color": "#44739e",
         "background": "#111111",
     },
     "light": {
@@ -83,6 +120,7 @@ THEMES = {
         "--card-background-color": "#ffffff",
         "--divider-color": "rgba(0,0,0,.12)",
         "--primary-color": "#03a9f4",
+        "--state-icon-color": "#44739e",
         "background": "#fafafa",
     },
 }
@@ -95,6 +133,47 @@ customElements.define("ha-spinner", class extends HTMLElement {
       + 'display:block"></span>';
   }
 });
+// A stand-in for Home Assistant's button card, made by its card helpers. It
+// draws the card's icon and name as the button card lays them out, and
+// records the action a tap would run. The icons are Material Design Icons,
+// which Home Assistant draws.
+const ICONS = __ICONS__;
+const taps = [];
+customElements.define("preview-button", class extends HTMLElement {
+  setConfig(config) {
+    const height = ((config.styles || {}).card || []).find((s) => s.height);
+    this.innerHTML = "";
+    const card = document.createElement("div");
+    card.style.cssText = "height:" + (height ? height.height : "100%") + ";"
+      + "box-sizing:border-box;display:flex;flex-direction:column;"
+      + "align-items:center;justify-content:center;padding:4% 0;cursor:pointer;"
+      + "border-radius:12px;border:1px solid var(--divider-color);"
+      + "background:var(--card-background-color);font-size:16px;overflow:hidden";
+    const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+    svg.setAttribute("viewBox", "0 0 24 24");
+    svg.style.cssText = "width:40%;height:auto;max-height:80%;"
+      + "fill:var(--state-icon-color)";
+    const path = document.createElementNS("http://www.w3.org/2000/svg", "path");
+    path.setAttribute("d", ICONS[config.icon] || "");
+    svg.append(path);
+    card.append(svg);
+    if (config.show_name !== false) {
+      const name = document.createElement("div");
+      name.style.marginTop = "8px";
+      name.textContent = config.name;
+      card.append(name);
+    }
+    card.addEventListener("click", () => taps.push(config.tap_action));
+    this.append(card);
+  }
+});
+window.loadCardHelpers = async () => ({
+  createCardElement: (config) => {
+    const el = document.createElement("preview-button");
+    el.setConfig(config);
+    return el;
+  },
+});
 """
 
 MOUNT = """
@@ -103,10 +182,11 @@ const fill = (o) => JSON.parse(JSON.stringify(o).split("@ART@").join(ART));
 const COVERS = fill(__COVERS__);
 const ALL = fill(__SHORTCUTS__);
 const SENSOR = __SENSOR__;
+const PLAYER = __PLAYER__;
 const calls = [];
 
-function mount(slot, config, states) {
-  const card = document.createElement("durbin-music-shortcuts-card");
+function mount(slot, config, states, type = "durbin-music-shortcuts-card") {
+  const card = document.createElement(type);
   card.setConfig(config);
   slot.append(card);
   card.hass = {
@@ -147,8 +227,32 @@ for (const theme of document.querySelectorAll(".theme")) {
     { [SENSOR]: { state: "0", attributes: { shortcuts: [] } } });
   mount(slot("missing"),
     { entity: "sensor.missing", play_action: "script.play_music" }, {});
+
+  const controls = (name, config, state) => mount(slot(name),
+    { entity: PLAYER, ...config },
+    state === undefined ? {} : { [PLAYER]: { state, attributes: {} } },
+    "durbin-music-controls-card");
+  const icons = { button: { show_name: false } };
+  controls("playing", icons, "playing");
+  controls("paused", icons, "paused");
+  controls("idle", icons, "idle");
+  controls("names", {}, "paused");
+  const tall = { type: "custom:button-card", styles: { card: [{ height: "72px" }] } };
+  controls("own", {
+    columns: 2,
+    button: tall,
+    buttons: ["quiet", "loud",
+      { ...tall, name: "Play here", icon: "mdi:speaker-play" }, "play_pause"],
+  }, "playing");
+  controls("nocontrols", icons, undefined);
 }
 console.log("first tap sent:", JSON.stringify(calls[0]));
+// The controls make their buttons once the card helpers have loaded.
+setTimeout(() => {
+  const paused = document.querySelector('[data-slot="paused"]').firstChild;
+  paused.shadowRoot.querySelector("preview-button > div").click();
+  console.log("background tap:", JSON.stringify(taps[taps.length - 1]));
+}, 0);
 """
 
 
@@ -168,6 +272,20 @@ def theme_block(name: str, values: dict[str, str]) -> str:
     <div><h3>An empty list, and a missing entity</h3>
       <div data-slot="empty"></div><div data-slot="missing"></div></div>
   </div>
+  <h2 style="margin-top: 24px">Music controls</h2>
+  <h3>In a one-row cell of a sections view, without names: playing, paused,
+    and idle</h3>
+  <div class="cell" style="height: 56px" data-slot="playing"></div>
+  <div class="cell" style="height: 56px; margin-top: 8px" data-slot="paused"></div>
+  <div class="cell" style="height: 56px; margin-top: 8px" data-slot="idle"></div>
+  <div class="row">
+    <div><h3>With names, in a two-row cell</h3>
+      <div class="cell" style="height: 120px" data-slot="names"></div></div>
+    <div><h3>2 columns, taller buttons, and a button of one's own</h3>
+      <div data-slot="own"></div></div>
+  </div>
+  <h3 style="margin-top: 16px">A missing entity: the buttons of an idle player</h3>
+  <div class="cell" style="height: 56px" data-slot="nocontrols"></div>
 </section>"""
 
 
@@ -177,6 +295,7 @@ def page() -> str:
         MOUNT.replace("__COVERS__", json.dumps(covers))
         .replace("__SHORTCUTS__", json.dumps(SHORTCUTS))
         .replace("__SENSOR__", json.dumps(SENSOR))
+        .replace("__PLAYER__", json.dumps(PLAYER))
     )
     themes = "".join(theme_block(n, v) for n, v in THEMES.items())
     return f"""<!doctype html>
@@ -190,7 +309,7 @@ def page() -> str:
   .row {{ display: grid; grid-template-columns: 1fr 1fr; gap: 16px; margin-top: 16px; }}
 </style></head><body>
 {themes}
-<script>{SCRIPT}</script>
+<script>{SCRIPT.replace("__ICONS__", json.dumps(ICONS))}</script>
 <script>{CARDS.read_text()}</script>
 <script>{mount}</script>
 </body></html>

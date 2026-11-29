@@ -47,6 +47,45 @@ busy_entity: script.play_music                # optional, see below
 
 A tap runs `play_action` with `media_id`, the shuffle setting under `shuffle_field`, and anything in `play_data`. The tile shows a spinner until the action returns. With `loading_entity`, it also shows one on every dashboard while that entity's state equals the tile's media ID, which a script can set while it starts playback. With `busy_entity` as well, that spinner shows only while `busy_entity` is on, typically the script that sets `loading_entity`: if the script stops before clearing it, the spinner still goes. If `busy_entity` doesn't exist, that spinner never shows.
 
+### Music controls
+
+A card with three buttons for one media player: **Background** (the `quiet` button) and **Loud** (`loud`) set its volume to a preset level, and the third (`play_pause`) follows the player: **Pause** while it plays, **Play** while it's paused, and **Nothing to play** otherwise, including while the player is missing. Put it beside the music shortcuts to control what they play.
+
+```yaml
+type: custom:durbin-music-controls-card
+entity: media_player.living_room   # the player the buttons control
+quiet_volume: 0.45                 # optional, default 0.45: the level Background sets, from 0 to 1
+loud_volume: 0.6                   # optional, default 0.6: the level Loud sets, from 0 to 1
+```
+
+The buttons are Home Assistant's button cards, side by side in a grid that fills the card, so they look as button cards of their own would. In a sections view the card takes 12 columns, and 1 row for each row of buttons (2 with names), so three buttons get the cells of three 4-column button cards.
+
+These options change the buttons:
+
+| Option | Default | What it does |
+|---|---|---|
+| `button` | `{}` | A card config merged into every button, such as `show_name: false`, or `type: custom:button-card` with its own `styles` |
+| `buttons` | `[quiet, loud, play_pause]` | The buttons, in order. An entry that is a card config, rather than one of these names, is shown as it is, among the others; `button` isn't merged into it |
+| `columns` | the number of buttons | How many buttons share a row |
+
+For example, two rows of two, with a button of your own before play/pause:
+
+```yaml
+type: custom:durbin-music-controls-card
+entity: media_player.living_room
+columns: 2
+buttons:
+  - quiet
+  - loud
+  - type: button
+    name: Play in the kitchen
+    icon: mdi:speaker-play
+    tap_action:
+      action: perform-action
+      perform_action: script.play_in_the_kitchen
+  - play_pause
+```
+
 ## License
 
 MIT
