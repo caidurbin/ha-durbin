@@ -18,10 +18,13 @@ from homeassistant.util.hass_dict import HassKey
 from .const import ART_DIR, ART_URL, CARDS_FILE, DOMAIN, FRONTEND_URL
 from .music_shortcuts import MusicShortcuts
 from .music_shortcuts.services import async_setup_services
+from .tv_rooms import TvRooms
+from .tv_rooms.services import async_setup_services as async_setup_tv_services
 
 CONFIG_SCHEMA = cv.config_entry_only_config_schema(DOMAIN)
 PLATFORMS = [Platform.SENSOR]
 DATA_MUSIC_SHORTCUTS: HassKey[MusicShortcuts] = HassKey(f"{DOMAIN}_music_shortcuts")
+DATA_TV_ROOMS: HassKey[TvRooms] = HassKey(f"{DOMAIN}_tv_rooms")
 
 
 @dataclass(slots=True)
@@ -29,6 +32,7 @@ class DurbinData:
     """What a loaded entry holds."""
 
     music_shortcuts: MusicShortcuts
+    tv_rooms: TvRooms
 
 
 type DurbinConfigEntry = ConfigEntry[DurbinData]
@@ -41,6 +45,7 @@ async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
     say why they can't run) even while no entry is loaded.
     """
     async_setup_services(hass)
+    async_setup_tv_services(hass)
 
     art_dir = Path(hass.config.path(*ART_DIR))
     # One list for the whole run, not one per entry setup, so that an action
@@ -48,6 +53,9 @@ async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
     music_shortcuts = MusicShortcuts(hass, art_dir)
     await music_shortcuts.async_load()
     hass.data[DATA_MUSIC_SHORTCUTS] = music_shortcuts
+    tv_rooms = TvRooms(hass)
+    await tv_rooms.async_load()
+    hass.data[DATA_TV_ROOMS] = tv_rooms
     # aiohttp refuses to serve a folder that doesn't exist yet.
     await hass.async_add_executor_job(
         lambda: art_dir.mkdir(parents=True, exist_ok=True)
@@ -68,7 +76,9 @@ async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
 
 async def async_setup_entry(hass: HomeAssistant, entry: DurbinConfigEntry) -> bool:
     """Set up the integration from its config entry."""
-    entry.runtime_data = DurbinData(hass.data[DATA_MUSIC_SHORTCUTS])
+    entry.runtime_data = DurbinData(
+        hass.data[DATA_MUSIC_SHORTCUTS], hass.data[DATA_TV_ROOMS]
+    )
     await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)
     return True
 
@@ -81,3 +91,4 @@ async def async_unload_entry(hass: HomeAssistant, entry: DurbinConfigEntry) -> b
 async def async_remove_entry(hass: HomeAssistant, entry: DurbinConfigEntry) -> None:
     """Delete the integration's data when it is removed."""
     await hass.data[DATA_MUSIC_SHORTCUTS].async_clear()
+    await hass.data[DATA_TV_ROOMS].async_clear()

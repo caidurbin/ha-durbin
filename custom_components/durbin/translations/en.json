@@ -14,6 +14,9 @@
     "sensor": {
       "music_shortcuts": {
         "name": "Music shortcuts"
+      },
+      "tv_rooms": {
+        "name": "TV rooms"
       }
     }
   },
@@ -32,6 +35,36 @@
     },
     "art_download_failed": {
       "message": "Could not download the art from {url}: {reason}."
+    },
+    "room_not_found": {
+      "message": "There is no TV room {room}."
+    },
+    "activity_not_found": {
+      "message": "The TV room {room} has no activity {activity}."
+    },
+    "too_many_rooms": {
+      "message": "There can be at most {max} TV rooms."
+    },
+    "app_without_streamer": {
+      "message": "The activity {activity} opens an app, so the room needs a streamer."
+    },
+    "source_without_receiver": {
+      "message": "The activity {activity} sets a receiver input, so the room needs a receiver."
+    },
+    "streamer_input_without_receiver": {
+      "message": "A streamer input is the receiver input the streamer is on, so the room needs a receiver."
+    },
+    "volume_buttons_without_entity": {
+      "message": "Volume buttons need a volume entity."
+    },
+    "duplicate_activity": {
+      "message": "Each activity in a room needs its own name."
+    },
+    "display_not_on": {
+      "message": "{entity_id} did not turn on within {seconds} seconds, so its input or app was not set."
+    },
+    "off_action_in_integration": {
+      "message": "An off action can't be one of Durbin Custom Tools' own actions."
     }
   },
   "services": {
@@ -112,6 +145,90 @@
         "position": {
           "name": "Position",
           "description": "Where the tile goes, counted from 0. Past the end means at the end."
+        }
+      }
+    },
+    "set_tv_room": {
+      "name": "Set TV room",
+      "description": "Adds a TV room, or replaces the one with the same ID.",
+      "fields": {
+        "room": {
+          "name": "Room",
+          "description": "The room's ID: lower-case letters, digits and underscores, such as living_room."
+        },
+        "name": {
+          "name": "Name",
+          "description": "The room's name."
+        },
+        "display": {
+          "name": "Display",
+          "description": "The TV or projector."
+        },
+        "display_input": {
+          "name": "Display input",
+          "description": "The display's input for the receiver or streamer. It is set once the display is on, unless the display is already on it."
+        },
+        "receiver": {
+          "name": "Receiver",
+          "description": "The receiver or receiver zone that switches inputs, if the room has one."
+        },
+        "streamer": {
+          "name": "Streamer",
+          "description": "Where apps are opened: a streaming box, or the display itself."
+        },
+        "streamer_input": {
+          "name": "Streamer input",
+          "description": "The receiver input the streamer is on. It is set for every app activity."
+        },
+        "activities": {
+          "name": "Activities",
+          "description": "What the room can be put on, in order. Each has a name and either an app to open on the streamer or a receiver_source to set, and optionally an icon, columns (1 to 12, default 6) and show_name (default true) for the card."
+        },
+        "volume_entity": {
+          "name": "Volume entity",
+          "description": "The player whose volume the volume buttons change."
+        },
+        "volume_buttons": {
+          "name": "Volume buttons",
+          "description": "The card's volume buttons, in order. Each has a name and either a level (0 to 1) or a step (down or up), and optionally an icon and columns (1 to 12, default 4)."
+        },
+        "off_action": {
+          "name": "Off action",
+          "description": "An action to run instead of turning the display off, with optional target and data."
+        }
+      }
+    },
+    "remove_tv_room": {
+      "name": "Remove TV room",
+      "description": "Removes a TV room.",
+      "fields": {
+        "room": {
+          "name": "Room",
+          "description": "The room's ID: lower-case letters, digits and underscores, such as living_room."
+        }
+      }
+    },
+    "start_tv_activity": {
+      "name": "Start TV activity",
+      "description": "Turns a TV room on and puts it on an activity.",
+      "fields": {
+        "room": {
+          "name": "Room",
+          "description": "The room's ID: lower-case letters, digits and underscores, such as living_room."
+        },
+        "activity": {
+          "name": "Activity",
+          "description": "The activity's name."
+        }
+      }
+    },
+    "turn_off_tv_room": {
+      "name": "Turn off TV room",
+      "description": "Turns a TV room's display and receiver off, and its streamer unless another room that shares it is still on.",
+      "fields": {
+        "room": {
+          "name": "Room",
+          "description": "The room's ID: lower-case letters, digits and underscores, such as living_room."
         }
       }
     }

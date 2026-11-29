@@ -6,11 +6,11 @@ from typing import TYPE_CHECKING
 
 import probatio
 from homeassistant.core import HomeAssistant, ServiceCall, callback
-from homeassistant.exceptions import ServiceValidationError
 from homeassistant.helpers import config_validation as cv
 from homeassistant.helpers.service import async_register_admin_service
 
 from ..const import DOMAIN
+from ..runtime import loaded_data
 
 if TYPE_CHECKING:
     from . import MusicShortcuts
@@ -64,12 +64,7 @@ MOVE_SCHEMA = probatio.Schema(
 
 
 def _manager(hass: HomeAssistant) -> MusicShortcuts:
-    entries = hass.config_entries.async_loaded_entries(DOMAIN)
-    if not entries:
-        raise ServiceValidationError(
-            translation_domain=DOMAIN, translation_key="not_loaded"
-        )
-    return entries[0].runtime_data.music_shortcuts
+    return loaded_data(hass).music_shortcuts
 
 
 async def _async_add(call: ServiceCall) -> None:

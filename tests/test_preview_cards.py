@@ -15,6 +15,7 @@ def test_preview_page_builds(tmp_path: Path, monkeypatch) -> None:
     html = out.read_text()
     assert 'const MUSIC_CARD = "durbin-music-shortcuts-card"' in html
     assert 'const CONTROLS_CARD = "durbin-music-controls-card"' in html
+    assert 'const TV_CARD = "durbin-tv-room-card"' in html
     assert "customElements.define(type, element)" in html
     assert "Morning Coffee" in html
     assert "/durbin/music_shortcuts/art" not in html

@@ -292,54 +292,17 @@ function volumeLevel(config, key, fallback) {
   return value;
 }
 
-// The buttons are ordinary dashboard cards, a button card unless `button`
-// says otherwise, each in the hui-card wrapper that Home Assistant's own
-// stack and grid cards use. So they look and behave like the buttons a
-// dashboard would have without this card, and the card only decides which
-// button shows and what it does.
-class DurbinMusicControlsCard extends HTMLElement {
+// The base of the cards made of dashboard buttons. Each button is a card
+// config, a button card unless the card says otherwise, in the hui-card
+// wrapper that Home Assistant's own stack and grid cards use. So the buttons
+// look and behave like the ones a dashboard would have without the card. A
+// subclass says which buttons show and what they do (`_buttons`), and how
+// they are laid out (`_style`).
+class DurbinButtonsCard extends HTMLElement {
   constructor() {
     super();
     this.attachShadow({ mode: "open" });
     this._cells = [];
-  }
-
-  static getStubConfig(hass) {
-    const entity = Object.keys(hass.states).find((id) => id.startsWith("media_player."));
-    return { entity: entity || "media_player.living_room" };
-  }
-
-  setConfig(config) {
-    if (!config || typeof config.entity !== "string" || !MEDIA_PLAYER.test(config.entity)) {
-      throw new Error("Set entity to a media player, such as media_player.living_room.");
-    }
-    const button = config.button === undefined ? {} : config.button;
-    if (!isMapping(button) || (button.type !== undefined && typeof button.type !== "string")) {
-      throw new Error("button must be a card config, such as { show_name: false }.");
-    }
-    const buttons = config.buttons === undefined ? CONTROLS : config.buttons;
-    if (
-      !Array.isArray(buttons) ||
-      !buttons.length ||
-      !buttons.every((b) => CONTROLS.includes(b) || (isMapping(b) && typeof b.type === "string"))
-    ) {
-      throw new Error(
-        `buttons must list ${CONTROLS.join(", ")} or cards of your own, in the order to show them.`,
-      );
-    }
-    const columns = config.columns === undefined ? buttons.length : config.columns;
-    if (!Number.isInteger(columns) || columns < 1) {
-      throw new Error("columns must be a whole number from 1.");
-    }
-    this._config = {
-      ...config,
-      quiet_volume: volumeLevel(config, "quiet_volume", DEFAULT_QUIET),
-      loud_volume: volumeLevel(config, "loud_volume", DEFAULT_LOUD),
-      button,
-      buttons,
-      columns,
-    };
-    this._build();
   }
 
   set hass(hass) {
@@ -352,39 +315,21 @@ class DurbinMusicControlsCard extends HTMLElement {
     for (const cell of this._cells) if (cell.element) cell.element.preview = preview;
   }
 
-  // As a button card counts: 4 for the icon and 1 for the name.
-  getCardSize() {
-    return this._rows() * (this._namesHidden() ? 4 : 5);
-  }
-
-  // A button card takes 1 row, or 2 with its name. 12 columns, rather than
-  // the full width, is what three 4-column buttons take in a section of any
-  // width.
-  getGridOptions() {
-    return { columns: 12, rows: this._rows() * (this._namesHidden() ? 1 : 2) };
-  }
-
-  _namesHidden() {
-    return Boolean(this._config && this._config.button.show_name === false);
-  }
-
-  _rows() {
-    return this._config ? Math.ceil(this._config.buttons.length / this._config.columns) : 1;
-  }
-
+  // Starts again from an empty grid. Subclasses call it from setConfig.
   async _build() {
     const build = (this._buildId = {});
     const root = this.shadowRoot;
     root.replaceChildren();
     this._cells = [];
+    this._ready = false;
     const style = document.createElement("style");
-    style.textContent = CONTROLS_STYLE;
+    style.textContent = this._style();
     this._message = document.createElement("div");
     this._message.className = "message";
     this._message.hidden = true;
     this._grid = document.createElement("div");
     this._grid.className = "grid";
-    this._grid.style.setProperty("--durbin-columns", String(this._config.columns));
+    this._setUpGrid(this._grid);
     root.append(style, this._message, this._grid);
 
     // hui-card is defined wherever a dashboard is; the card helpers stand in
@@ -394,35 +339,48 @@ class DurbinMusicControlsCard extends HTMLElement {
       try {
         this._helpers = await window.loadCardHelpers();
       } catch (err) {
-        console.warn(`${CONTROLS_CARD}: no card helpers`, err);
+        console.warn(`${this.localName}: no card helpers`, err);
       }
     }
     // A newer config may have arrived while the helpers loaded.
     if (build !== this._buildId) return;
     if (!this._wrap && !this._helpers) {
-      this._message.textContent = "Home Assistant's card helpers didn't load.";
-      this._message.hidden = false;
-      this._grid.hidden = true;
+      this._showMessage("Home Assistant's card helpers didn't load.");
       return;
     }
-    this._cells = this._config.buttons.map((spec) => ({ spec, key: null, element: null }));
-    for (const cell of this._cells) {
-      cell.slot = document.createElement("div");
-      cell.slot.className = "slot";
-      this._grid.append(cell.slot);
-    }
+    this._ready = true;
     this._update();
   }
 
-  // Runs on every hass update. A button is made again only when its config
-  // changes, which for play/pause is when the player starts or stops playing.
-  // A missing player shows the buttons as an idle one does.
+  _setUpGrid(_grid) {}
+
+  _showMessage(text) {
+    this._message.textContent = text;
+    this._message.hidden = !text;
+    this._grid.hidden = Boolean(text);
+  }
+
+  // Runs on every hass update. `_buttons` gives the buttons, as
+  // { config, columns }, or a message to show instead. A button is made again
+  // only when its config changes.
   _update() {
-    if (!this._hass || !this._cells.length) return;
-    const stateObj = this._hass.states[this._config.entity];
-    const state = stateObj ? stateObj.state : undefined;
-    for (const cell of this._cells) {
-      const config = this._cardConfig(cell.spec, state);
+    if (!this._hass || !this._ready) return;
+    const buttons = this._buttons();
+    if (typeof buttons === "string") {
+      this._showMessage(buttons);
+      return;
+    }
+    this._showMessage("");
+    while (this._cells.length > buttons.length) this._cells.pop().slot.remove();
+    while (this._cells.length < buttons.length) {
+      const slot = document.createElement("div");
+      slot.className = "slot";
+      this._grid.append(slot);
+      this._cells.push({ slot, key: null, element: null });
+    }
+    buttons.forEach(({ config, columns }, index) => {
+      const cell = this._cells[index];
+      cell.slot.style.gridColumn = columns ? `span ${columns}` : "";
       const key = JSON.stringify(config);
       if (key !== cell.key) {
         cell.key = key;
@@ -431,7 +389,7 @@ class DurbinMusicControlsCard extends HTMLElement {
       } else {
         cell.element.hass = this._hass;
       }
-    }
+    });
   }
 
   _create(cell, config) {
@@ -459,6 +417,87 @@ class DurbinMusicControlsCard extends HTMLElement {
       { once: true },
     );
     return element;
+  }
+}
+
+function buttonOption(config) {
+  const button = config.button === undefined ? {} : config.button;
+  if (!isMapping(button) || (button.type !== undefined && typeof button.type !== "string")) {
+    throw new Error("button must be a card config, such as { show_name: false }.");
+  }
+  return button;
+}
+
+class DurbinMusicControlsCard extends DurbinButtonsCard {
+  static getStubConfig(hass) {
+    const entity = Object.keys(hass.states).find((id) => id.startsWith("media_player."));
+    return { entity: entity || "media_player.living_room" };
+  }
+
+  setConfig(config) {
+    if (!config || typeof config.entity !== "string" || !MEDIA_PLAYER.test(config.entity)) {
+      throw new Error("Set entity to a media player, such as media_player.living_room.");
+    }
+    const button = buttonOption(config);
+    const buttons = config.buttons === undefined ? CONTROLS : config.buttons;
+    if (
+      !Array.isArray(buttons) ||
+      !buttons.length ||
+      !buttons.every((b) => CONTROLS.includes(b) || (isMapping(b) && typeof b.type === "string"))
+    ) {
+      throw new Error(
+        `buttons must list ${CONTROLS.join(", ")} or cards of your own, in the order to show them.`,
+      );
+    }
+    const columns = config.columns === undefined ? buttons.length : config.columns;
+    if (!Number.isInteger(columns) || columns < 1) {
+      throw new Error("columns must be a whole number from 1.");
+    }
+    this._config = {
+      ...config,
+      quiet_volume: volumeLevel(config, "quiet_volume", DEFAULT_QUIET),
+      loud_volume: volumeLevel(config, "loud_volume", DEFAULT_LOUD),
+      button,
+      buttons,
+      columns,
+    };
+    this._build();
+  }
+
+  // As a button card counts: 4 for the icon and 1 for the name.
+  getCardSize() {
+    return this._rows() * (this._namesHidden() ? 4 : 5);
+  }
+
+  // A button card takes 1 row, or 2 with its name. 12 columns, rather than
+  // the full width, is what three 4-column buttons take in a section of any
+  // width.
+  getGridOptions() {
+    return { columns: 12, rows: this._rows() * (this._namesHidden() ? 1 : 2) };
+  }
+
+  _namesHidden() {
+    return Boolean(this._config && this._config.button.show_name === false);
+  }
+
+  _rows() {
+    return this._config ? Math.ceil(this._config.buttons.length / this._config.columns) : 1;
+  }
+
+  _style() {
+    return CONTROLS_STYLE;
+  }
+
+  _setUpGrid(grid) {
+    grid.style.setProperty("--durbin-columns", String(this._config.columns));
+  }
+
+  // A missing player shows the buttons as an idle one does. Play/pause is
+  // made again when the player starts or stops playing.
+  _buttons() {
+    const stateObj = this._hass.states[this._config.entity];
+    const state = stateObj ? stateObj.state : undefined;
+    return this._config.buttons.map((spec) => ({ config: this._cardConfig(spec, state) }));
   }
 
   _cardConfig(spec, state) {
@@ -502,6 +541,150 @@ class DurbinMusicControlsCard extends HTMLElement {
   }
 }
 
+const TV_CARD = "durbin-tv-room-card";
+const TV_PARTS = ["activities", "volume"];
+const ROOM_ID = /^[a-z0-9_]+$/;
+
+// The grid of the section the card is in, with rows as tall as a button card
+// with its name there, so each button sits where it would as a card of its
+// own. Outside a section, a 12-column grid.
+const TV_STYLE = `
+  :host { display: block; }
+  [hidden] { display: none !important; }
+  .grid {
+    display: grid;
+    grid-template-columns: repeat(var(--grid-column-count, 12), minmax(0, 1fr));
+    grid-auto-rows: calc(2 * var(--row-height, 56px) + var(--row-gap, 8px));
+    column-gap: var(--column-gap, var(--grid-card-gap, 8px));
+    row-gap: var(--row-gap, var(--grid-card-gap, 8px));
+  }
+  .slot { min-width: 0; min-height: 0; }
+  .message { padding: 16px; color: var(--secondary-text-color); }
+`;
+
+// How many rows the grid places `spans` in, filling each row in order.
+function packedRows(spans) {
+  let rows = 0;
+  let used = 12;
+  for (const span of spans) {
+    if (used + span > 12) {
+      rows += 1;
+      used = 0;
+    }
+    used += span;
+  }
+  return rows;
+}
+
+// One TV room's activity buttons and Off, or its volume buttons, from the TV
+// rooms sensor. A tap runs the integration's actions, or changes the room's
+// volume.
+class DurbinTvRoomCard extends DurbinButtonsCard {
+  static getStubConfig(hass) {
+    const entity = Object.keys(hass.states).find(
+      (id) => id.startsWith("sensor.") && Array.isArray(hass.states[id].attributes.rooms),
+    );
+    const rooms = entity ? hass.states[entity].attributes.rooms : [];
+    return {
+      entity: entity || "sensor.tv_rooms",
+      room: rooms.length ? rooms[0].room : "living_room",
+    };
+  }
+
+  setConfig(config) {
+    if (!config || typeof config.entity !== "string" || !config.entity) {
+      throw new Error("Set entity to the TV rooms sensor.");
+    }
+    if (typeof config.room !== "string" || !ROOM_ID.test(config.room)) {
+      throw new Error("Set room to a TV room's ID, such as living_room.");
+    }
+    const part = config.part === undefined ? "activities" : config.part;
+    if (!TV_PARTS.includes(part)) {
+      throw new Error(`part must be ${TV_PARTS.join(" or ")}.`);
+    }
+    this._config = { ...config, part, button: buttonOption(config) };
+    this._build();
+  }
+
+  // As button cards count, 5 for each row of them.
+  getCardSize() {
+    const buttons = this._hass && this._config ? this._buttons() : [];
+    return Array.isArray(buttons) ? Math.max(1, packedRows(buttons.map((b) => b.columns)) * 5) : 1;
+  }
+
+  // The card takes the section's whole width, so its grid is the section's.
+  // The rows follow the room's buttons, which arrive with the sensor.
+  getGridOptions() {
+    return { columns: "full", rows: "auto" };
+  }
+
+  _style() {
+    return TV_STYLE;
+  }
+
+  _buttons() {
+    const { entity, room: roomId, part } = this._config;
+    const stateObj = this._hass.states[entity];
+    if (!stateObj) return `Entity not found: ${entity}`;
+    const rooms = Array.isArray(stateObj.attributes.rooms) ? stateObj.attributes.rooms : [];
+    const room = rooms.find((r) => r.room === roomId);
+    if (!room) return `No TV room ${roomId}.`;
+    // A long press or double tap does nothing, as the buttons have no entity
+    // to show.
+    const button = (fields) => ({
+      type: "button",
+      show_name: true,
+      show_icon: true,
+      hold_action: { action: "none" },
+      double_tap_action: { action: "none" },
+      ...this._config.button,
+      ...fields,
+    });
+    const run = (action, fields) => ({ action: "perform-action", perform_action: action, ...fields });
+    const icon = (item) => (item.icon ? { icon: item.icon } : {});
+    const columns = (item, fallback) => Math.min(12, Math.max(1, Number(item.columns) || fallback));
+    if (part === "volume") {
+      const target = { entity_id: room.volume_entity };
+      const buttons = room.volume_buttons || [];
+      if (!buttons.length) return `The TV room ${roomId} has no volume buttons.`;
+      return buttons.map((b) => ({
+        columns: columns(b, 4),
+        config: button({
+          show_state: false,
+          name: b.name,
+          ...icon(b),
+          tap_action:
+            b.level !== null && b.level !== undefined
+              ? run("media_player.volume_set", { target, data: { volume_level: b.level } })
+              : run(`media_player.volume_${b.step}`, { target }),
+        }),
+      }));
+    }
+    const namesShown = this._config.button.show_name !== false;
+    const activities = (room.activities || []).map((a) => ({
+      columns: columns(a, 6),
+      config: button({
+        show_name: namesShown && a.show_name !== false,
+        name: a.name,
+        ...icon(a),
+        tap_action: run("durbin.start_tv_activity", {
+          data: { room: room.room, activity: a.name },
+        }),
+      }),
+    }));
+    // Off is always a full row with the power icon.
+    const off = {
+      columns: 12,
+      config: button({
+        name: "Off",
+        icon: "mdi:power",
+        tap_action: run("durbin.turn_off_tv_room", { data: { room: room.room } }),
+      }),
+    };
+    return [...activities, off];
+  }
+}
+
 const CARD_TYPES = [
   {
     type: MUSIC_CARD,
@@ -514,6 +697,12 @@ const CARD_TYPES = [
     element: DurbinMusicControlsCard,
     name: "Music controls",
     description: "Volume presets, and play or pause, for one media player.",
+  },
+  {
+    type: TV_CARD,
+    element: DurbinTvRoomCard,
+    name: "TV room",
+    description: "A TV room's activity buttons, or its volume buttons, from Durbin Custom Tools.",
   },
 ];
 

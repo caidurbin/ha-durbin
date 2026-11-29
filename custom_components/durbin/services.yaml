@@ -70,3 +70,82 @@ move_music_shortcut:
           min: 0
           max: 1000
           mode: box
+
+set_tv_room:
+  fields:
+    room:
+      required: true
+      example: "living_room"
+      selector:
+        text:
+    name:
+      required: true
+      example: "Living room"
+      selector:
+        text:
+    display:
+      required: true
+      selector:
+        entity:
+          domain: media_player
+    display_input:
+      example: "HDMI 1"
+      selector:
+        text:
+    receiver:
+      selector:
+        entity:
+          domain: media_player
+    streamer:
+      selector:
+        entity:
+          domain: media_player
+    streamer_input:
+      example: "Streamer"
+      selector:
+        text:
+    activities:
+      required: true
+      example: '[{"name": "Example app", "icon": "mdi:play", "app": "Example"}, {"name": "Console", "receiver_source": "Game"}]'
+      selector:
+        object:
+    volume_entity:
+      selector:
+        entity:
+          domain: media_player
+    volume_buttons:
+      example: '[{"name": "Quieter", "step": "down"}, {"name": "Medium", "level": 0.4}, {"name": "Louder", "step": "up"}]'
+      selector:
+        object:
+    off_action:
+      example: '{"action": "script.turn_off_living_room_tv"}'
+      selector:
+        object:
+
+remove_tv_room:
+  fields:
+    room:
+      required: true
+      selector:
+        text:
+
+start_tv_activity:
+  fields:
+    room:
+      required: true
+      example: "living_room"
+      selector:
+        text:
+    activity:
+      required: true
+      example: "Example app"
+      selector:
+        text:
+
+turn_off_tv_room:
+  fields:
+    room:
+      required: true
+      example: "living_room"
+      selector:
+        text:

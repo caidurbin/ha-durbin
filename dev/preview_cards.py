@@ -9,7 +9,8 @@ looks without a Home Assistant instance. It covers what a card shows for a
 list of tiles, tiles without art, long names, a tile that is loading, an empty
 list and a missing entity; and the music controls for a player that is playing,
 paused or idle, with and without names, with buttons of one's own, and for a
-missing entity. Home Assistant's button card stands in as a plain box.
+missing entity; and a TV room's activities and volume buttons, and a room that
+doesn't exist. Home Assistant's button card stands in as a plain box.
 """
 
 from __future__ import annotations
@@ -23,6 +24,31 @@ ROOT = Path(__file__).resolve().parent.parent
 CARDS = ROOT / "custom_components" / "durbin" / "frontend" / "durbin-cards.js"
 SENSOR = "sensor.durbin_custom_tools_music_shortcuts"
 PLAYER = "media_player.living_room"
+ROOMS_SENSOR = "sensor.durbin_custom_tools_tv_rooms"
+# A made-up room with every kind of button: rows of three and of two, a
+# button without its name, and volume steps and a level.
+DEN = {
+    "room": "den",
+    "name": "Den",
+    "volume_entity": "media_player.den_receiver",
+    "activities": [
+        {"name": "Videos", "icon": "mdi:play", "columns": 4, "show_name": True},
+        {"name": "Shows", "icon": "mdi:television", "columns": 4, "show_name": True},
+        {"name": "Films", "icon": "mdi:movie-open", "columns": 4, "show_name": True},
+        {
+            "name": "Console",
+            "icon": "mdi:gamepad-variant",
+            "columns": 6,
+            "show_name": True,
+        },
+        {"name": "Radio", "icon": "mdi:radio", "columns": 6, "show_name": False},
+    ],
+    "volume_buttons": [
+        {"name": "Quieter", "icon": "mdi:volume-minus", "step": "down", "columns": 4},
+        {"name": "Medium", "icon": "mdi:volume-medium", "level": 0.4, "columns": 4},
+        {"name": "Louder", "icon": "mdi:volume-plus", "step": "up", "columns": 4},
+    ],
+}
 # A placeholder for the art path: written out in full, some screenshot tools
 # try to load it as a local file.
 ART = "@ART@"
@@ -101,6 +127,45 @@ ICONS = {
         "89 9.89 4 11 4M13.74 13.78C12.7 14.82 12.06 16.24 12 17.81C11.69"
         " 17.93 11.36 18 11 18C9.34 18 8 16.66 8 15S9.34 12 11 12C12.22 1"
         "2 13.27 12.73 13.74 13.78Z"
+    ),
+    "mdi:power": (
+        "M16.56,5.44L15.11,6.89C16.84,7.94 18,9.83 18,12A6,6 0 0,1 12,18A"
+        "6,6 0 0,1 6,12C6,9.83 7.16,7.94 8.88,6.88L7.44,5.44C5.36,6.88 4,"
+        "9.28 4,12A8,8 0 0,0 12,20A8,8 0 0,0 20,12C20,9.28 18.64,6.88 16."
+        "56,5.44M13,3H11V13H13"
+    ),
+    "mdi:volume-minus": ("M3,9H7L12,4V20L7,15H3V9M14,11H22V13H14V11Z"),
+    "mdi:volume-medium": (
+        "M5,9V15H9L14,20V4L9,9M18.5,12C18.5,10.23 17.5,8.71 16,7.97V16C17"
+        ".5,15.29 18.5,13.76 18.5,12Z"
+    ),
+    "mdi:volume-plus": (
+        "M3,9H7L12,4V20L7,15H3V9M14,11H17V8H19V11H22V13H19V16H17V13H14V11Z"
+    ),
+    "mdi:television": (
+        "M21,17H3V5H21M21,3H3A2,2 0 0,0 1,5V17A2,2 0 0,0 3,19H8V21H16V19H"
+        "21A2,2 0 0,0 23,17V5A2,2 0 0,0 21,3Z"
+    ),
+    "mdi:gamepad-variant": (
+        "M7,6H17A6,6 0 0,1 23,12A6,6 0 0,1 17,18C15.22,18 13.63,17.23 12."
+        "53,16H11.47C10.37,17.23 8.78,18 7,18A6,6 0 0,1 1,12A6,6 0 0,1 7,"
+        "6M6,9V11H4V13H6V15H8V13H10V11H8V9H6M15.5,12A1.5,1.5 0 0,0 14,13."
+        "5A1.5,1.5 0 0,0 15.5,15A1.5,1.5 0 0,0 17,13.5A1.5,1.5 0 0,0 15.5"
+        ",12M18.5,9A1.5,1.5 0 0,0 17,10.5A1.5,1.5 0 0,0 18.5,12A1.5,1.5 0"
+        " 0,0 20,10.5A1.5,1.5 0 0,0 18.5,9Z"
+    ),
+    "mdi:movie-open": (
+        "M20.84 2.18L16.91 2.96L19.65 6.5L21.62 6.1L20.84 2.18M13.97 3.54"
+        "L12 3.93L14.75 7.46L16.71 7.07L13.97 3.54M9.07 4.5L7.1 4.91L9.85"
+        " 8.44L11.81 8.05L9.07 4.5M4.16 5.5L3.18 5.69A2 2 0 0 0 1.61 8.04"
+        "L2 10L6.9 9.03L4.16 5.5M2 10V20C2 21.11 2.9 22 4 22H20C21.11 22 "
+        "22 21.11 22 20V10H2Z"
+    ),
+    "mdi:radio": (
+        "M20,6A2,2 0 0,1 22,8V20A2,2 0 0,1 20,22H4A2,2 0 0,1 2,20V8C2,7.1"
+        "5 2.53,6.42 3.28,6.13L15.71,1L16.47,2.83L8.83,6H20M20,8H4V12H16V"
+        "10H18V12H20V8M7,14A3,3 0 0,0 4,17A3,3 0 0,0 7,20A3,3 0 0,0 10,17"
+        "A3,3 0 0,0 7,14Z"
     ),
 }
 
@@ -183,6 +248,8 @@ const COVERS = fill(__COVERS__);
 const ALL = fill(__SHORTCUTS__);
 const SENSOR = __SENSOR__;
 const PLAYER = __PLAYER__;
+const ROOMS_SENSOR = __ROOMS_SENSOR__;
+const DEN = __DEN__;
 const calls = [];
 
 function mount(slot, config, states, type = "durbin-music-shortcuts-card") {
@@ -245,6 +312,18 @@ for (const theme of document.querySelectorAll(".theme")) {
       { ...tall, name: "Play here", icon: "mdi:speaker-play" }, "play_pause"],
   }, "playing");
   controls("nocontrols", icons, undefined);
+
+  const rooms = { [ROOMS_SENSOR]: { state: "1", attributes: { rooms: [DEN] } } };
+  mount(slot("tv"), { entity: ROOMS_SENSOR, room: "den" }, rooms,
+    "durbin-tv-room-card");
+  mount(slot("tv-volume"), { entity: ROOMS_SENSOR, room: "den", part: "volume" },
+    rooms, "durbin-tv-room-card");
+  mount(slot("tv-missing"), { entity: ROOMS_SENSOR, room: "attic" }, rooms,
+    "durbin-tv-room-card");
+  const quiet = { [ROOMS_SENSOR]: { state: "1",
+    attributes: { rooms: [{ ...DEN, volume_buttons: [] }] } } };
+  mount(slot("tv-no-volume"), { entity: ROOMS_SENSOR, room: "den", part: "volume" },
+    quiet, "durbin-tv-room-card");
 }
 console.log("first tap sent:", JSON.stringify(calls[0]));
 // The controls make their buttons once the card helpers have loaded.
@@ -286,6 +365,15 @@ def theme_block(name: str, values: dict[str, str]) -> str:
   </div>
   <h3 style="margin-top: 16px">A missing entity: the buttons of an idle player</h3>
   <div class="cell" style="height: 56px" data-slot="nocontrols"></div>
+  <h2 style="margin-top: 24px">TV room</h2>
+  <div class="row">
+    <div><h3>Activities and Off, as a section of 12 columns lays them out</h3>
+      <div data-slot="tv"></div></div>
+    <div><h3>Volume buttons</h3><div data-slot="tv-volume"></div>
+      <h3 style="margin-top: 16px">A room that doesn't exist, and one with no
+        volume buttons</h3>
+      <div data-slot="tv-missing"></div><div data-slot="tv-no-volume"></div></div>
+  </div>
 </section>"""
 
 
@@ -296,6 +384,8 @@ def page() -> str:
         .replace("__SHORTCUTS__", json.dumps(SHORTCUTS))
         .replace("__SENSOR__", json.dumps(SENSOR))
         .replace("__PLAYER__", json.dumps(PLAYER))
+        .replace("__ROOMS_SENSOR__", json.dumps(ROOMS_SENSOR))
+        .replace("__DEN__", json.dumps(DEN))
     )
     themes = "".join(theme_block(n, v) for n, v in THEMES.items())
     return f"""<!doctype html>
