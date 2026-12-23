@@ -9,6 +9,8 @@ dependencies = []
 # pytest-homeassistant-custom-component pins one Home Assistant release, which
 # sets the HA API the tests run against. Raise hacs.json's minimum with it.
 dev = [
+    # What Home Assistant's prometheus integration requires, for its tests here.
+    "prometheus-client==0.21.0",
     "pytest-homeassistant-custom-component==0.13.375",
     "ruff==0.17.6",
 ]

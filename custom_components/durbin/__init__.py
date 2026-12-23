@@ -16,6 +16,7 @@ from homeassistant.loader import async_get_integration
 from homeassistant.util.hass_dict import HassKey
 
 from .const import ART_DIR, ART_URL, CARDS_FILE, DOMAIN, FRONTEND_URL
+from .device_metrics import async_setup_device_metrics
 from .music_shortcuts import MusicShortcuts
 from .music_shortcuts.services import async_setup_services
 from .tv_rooms import TvRooms
@@ -80,6 +81,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: DurbinConfigEntry) -> bo
         hass.data[DATA_MUSIC_SHORTCUTS], hass.data[DATA_TV_ROOMS]
     )
     await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)
+    entry.async_on_unload(async_setup_device_metrics(hass))
     return True
 
 
