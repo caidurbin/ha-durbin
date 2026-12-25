@@ -10,7 +10,7 @@ dependencies = []
 # sets the HA API the tests run against. Raise hacs.json's minimum with it.
 dev = [
     "pytest-homeassistant-custom-component==0.13.375",
-    "ruff==0.17.6",
+    "ruff==0.17.8",
 ]
 
 [tool.uv]
