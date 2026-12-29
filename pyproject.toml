@@ -12,7 +12,7 @@ dev = [
     # What Home Assistant's prometheus integration requires, for its tests here.
     "prometheus-client==0.21.0",
     "pytest-homeassistant-custom-component==0.13.375",
-    "ruff==0.17.6",
+    "ruff==0.17.8",
 ]
 
 [tool.uv]
