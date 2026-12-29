@@ -145,6 +145,30 @@ button: {}         # optional: a card config merged into every button
 
 `activities` shows a button for each activity, then Off, a full row with a power icon; `volume` shows the volume buttons. The buttons are Home Assistant's button cards. The card takes the whole width of its section and lays them out in the section's own grid, with rows as tall as a button card with its name. So each button sits where it would as a card of its own with `grid_options: {columns: <its columns>, rows: 2}`, except that the card ends on a full row: a card after it starts on the next row. A long press or double tap on a button does nothing.
 
+### Device metrics
+
+Home Assistant's [Prometheus integration](https://www.home-assistant.io/integrations/prometheus/) labels its metrics with the entity, but not with the entity's device. When that integration is set up, this adds a metric to the page it serves, with one series for each enabled entity that has a device:
+
+```
+durbin_entity_device_info{entity="light.den_lamp",device_id="0123abcd",device_name="Den lamp",integration="hue"} 1.0
+```
+
+`integration` is the one that provides the entity, since several can share a device. Changes to entities and devices show within seconds, without a restart. There is nothing to set.
+
+Join on `entity` to look at whole devices. For example, the devices whose entities from one integration are all unavailable or unknown, which the exporter doesn't tell apart:
+
+```promql
+max by (device_id, device_name, integration) (
+  homeassistant_entity_available
+  * on (entity) group_left (device_id, device_name, integration)
+  durbin_entity_device_info
+) == 0
+```
+
+With more than one Home Assistant instance, add `instance` to the `on` and `by` lists.
+
+The Prometheus integration's `filter` doesn't apply to this metric: it lists entities and device names that the filter leaves out of the others.
+
 ## License
 
 MIT
